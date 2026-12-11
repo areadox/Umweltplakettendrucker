@@ -1,5 +1,6 @@
 //! Druckprotokoll als CSV (Semikolon, UTF-8 mit BOM – öffnet direkt in Excel).
 
+use crate::sprache::t;
 use std::io::Write;
 use std::path::PathBuf;
 
@@ -30,12 +31,15 @@ pub fn anhaengen(eintraege: &[Eintrag]) -> Result<(), String> {
         .create(true)
         .append(true)
         .open(&p)
-        .map_err(|e| format!("Protokoll öffnen: {e}"))?;
+        .map_err(|e| format!("{}: {e}", t("Protokoll öffnen", "Opening log")))?;
     let jetzt = chrono::Local::now();
     let mut text = String::new();
     if neu {
         text.push('\u{FEFF}');
-        text.push_str("Datum;Uhrzeit;Kennzeichen;Plakette;Bogen;Position;Bemerkung\r\n");
+        text.push_str(t(
+            "Datum;Uhrzeit;Kennzeichen;Plakette;Bogen;Position;Bemerkung\r\n",
+            "Date;Time;Plate;Badge;Sheet;Position;Note\r\n",
+        ));
     }
     for e in eintraege {
         text.push_str(&format!(
@@ -50,5 +54,5 @@ pub fn anhaengen(eintraege: &[Eintrag]) -> Result<(), String> {
         ));
     }
     f.write_all(text.as_bytes())
-        .map_err(|e| format!("Protokoll schreiben: {e}"))
+        .map_err(|e| format!("{}: {e}", t("Protokoll schreiben", "Writing log")))
 }

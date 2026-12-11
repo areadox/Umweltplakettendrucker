@@ -1,6 +1,6 @@
 [package]
 name = "umweltplakettendrucker"
-version = "0.0.1"
+version = "0.0.2"
 edition = "2021"
 description = "Druckt Kennzeichen auf Blanko-Umweltplaketten (A4-Bogen, Einzelplakette, Etikettenrolle)"
 license = "MIT"
@@ -15,8 +15,10 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 chrono = "0.4"
 # Update-Funktion: GitHub-Releases abfragen und die laufende Datei ersetzen
-ureq = "2"
+ureq = { version = "2", features = ["native-certs", "proxy-from-env"] }
 self-replace = "1"
+# Systemsprache für die Voreinstellung Deutsch/Englisch
+sys-locale = "0.3"
 # Direktdruck (GDI). Unter Linux nur zur Typprüfung: RUSTFLAGS="--cfg gdi_check" cargo check
 windows-sys = { version = "0.59", features = [
     "Win32_Foundation",

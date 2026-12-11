@@ -1,6 +1,7 @@
 //! Update-Funktion: fragt das neueste GitHub-Release ab, lädt die passende
 //! Programmdatei für dieses System und ersetzt die laufende Datei.
 
+use crate::sprache::t;
 use std::io::Read;
 use std::path::PathBuf;
 
@@ -62,25 +63,25 @@ pub fn pruefen() -> Result<Option<Release>, String> {
     let antwort = match agent().get(API).set("Accept", "application/vnd.github+json").call() {
         Ok(a) => a,
         Err(ureq::Error::Status(404, _)) => return Ok(None),
-        Err(e) => return Err(format!("Update-Prüfung fehlgeschlagen: {e}")),
+        Err(e) => return Err(format!("{}: {e}", t("Update-Prüfung fehlgeschlagen", "Update check failed"))),
     };
     let text = antwort
         .into_string()
-        .map_err(|e| format!("Antwort von GitHub nicht lesbar: {e}"))?;
+        .map_err(|e| format!("{}: {e}", t("Antwort von GitHub nicht lesbar", "Could not read GitHub response")))?;
     let json: serde_json::Value =
-        serde_json::from_str(&text).map_err(|e| format!("Antwort von GitHub nicht lesbar: {e}"))?;
+        serde_json::from_str(&text).map_err(|e| format!("{}: {e}", t("Antwort von GitHub nicht lesbar", "Could not read GitHub response")))?;
 
     let tag = json["tag_name"].as_str().unwrap_or_default().to_string();
     if tag.is_empty() || !ist_neuer(&tag, VERSION) {
         return Ok(None);
     }
     let seite = json["html_url"].as_str().unwrap_or_default().to_string();
-    let name = datei_name().ok_or("Für dieses System gibt es keine fertige Version.")?;
+    let name = datei_name().ok_or(t("Für dieses System gibt es keine fertige Version.", "There is no ready-made build for this system."))?;
     let download = json["assets"]
         .as_array()
         .and_then(|a| a.iter().find(|x| x["name"].as_str() == Some(name)))
         .and_then(|x| x["browser_download_url"].as_str())
-        .ok_or_else(|| format!("Version {tag} enthält keine Datei für dieses System."))?
+        .ok_or_else(|| if crate::sprache::en() { format!("Version {tag} contains no file for this system.") } else { format!("Version {tag} enthält keine Datei für dieses System.") })?
         .to_string();
     Ok(Some(Release { version: tag.trim_start_matches('v').to_string(), download, seite }))
 }
@@ -94,25 +95,25 @@ pub fn installieren(r: &Release) -> Result<PathBuf, String> {
     let antwort = agent()
         .get(&r.download)
         .call()
-        .map_err(|e| format!("Download fehlgeschlagen: {e}"))?;
+        .map_err(|e| format!("{}: {e}", t("Download fehlgeschlagen", "Download failed")))?;
     let mut daten = Vec::new();
     antwort
         .into_reader()
         .take(MAX_GROESSE)
         .read_to_end(&mut daten)
-        .map_err(|e| format!("Download abgebrochen: {e}"))?;
+        .map_err(|e| format!("{}: {e}", t("Download abgebrochen", "Download aborted")))?;
     if daten.len() < 100 * 1024 {
-        return Err("Heruntergeladene Datei ist unvollständig.".into());
+        return Err(t("Heruntergeladene Datei ist unvollständig.", "Downloaded file is incomplete.").into());
     }
 
     let tmp = std::env::temp_dir().join(format!("umweltplakettendrucker-update-{}", std::process::id()));
-    std::fs::write(&tmp, &daten).map_err(|e| format!("Zwischenspeichern: {e}"))?;
+    std::fs::write(&tmp, &daten).map_err(|e| format!("{}: {e}", t("Zwischenspeichern", "Temporary save")))?;
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
         let _ = std::fs::set_permissions(&tmp, std::fs::Permissions::from_mode(0o755));
     }
-    let ergebnis = self_replace::self_replace(&tmp).map_err(|e| format!("Programmdatei ersetzen: {e}"));
+    let ergebnis = self_replace::self_replace(&tmp).map_err(|e| format!("{}: {e}", t("Programmdatei ersetzen", "Replacing program file")));
     let _ = std::fs::remove_file(&tmp);
     ergebnis.map(|_| exe)
 }

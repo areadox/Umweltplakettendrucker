@@ -21,6 +21,9 @@ pub enum Modus {
 pub struct Einstellungen {
     pub modus: Modus,
 
+    /// Sprache der Oberfläche (Auto = Systemsprache)
+    pub sprache: crate::sprache::Sprache,
+
     /// Drucker für Direktdruck (leer = Windows-Standarddrucker).
     /// Bogen und Einzelplakette teilen sich einen Drucker, die Rolle hat einen eigenen.
     pub drucker_blatt: String,
@@ -84,6 +87,7 @@ impl Default for Einstellungen {
         // Geschätzte Startwerte – bitte einmal am echten Bogen ausmessen!
         Self {
             modus: Modus::Bogen,
+            sprache: crate::sprache::Sprache::Auto,
             drucker_blatt: String::new(),
             drucker_rolle: String::new(),
             rolle_breite: 90.0,
@@ -209,6 +213,6 @@ impl Einstellungen {
 
     pub fn speichern(&self) -> Result<(), String> {
         let json = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
-        std::fs::write(Self::pfad(), json).map_err(|e| format!("Einstellungen speichern: {e}"))
+        std::fs::write(Self::pfad(), json).map_err(|e| format!("{}: {e}", crate::sprache::t("Einstellungen speichern", "Saving settings")))
     }
 }

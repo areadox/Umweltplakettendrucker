@@ -3,6 +3,7 @@
 //! Anweisungen – so sehen beide Ausgaben garantiert gleich aus.
 //! Alle Koordinaten in mm, gemessen von links oben auf dem Papier.
 
+use crate::sprache::t;
 use crate::config::{Einstellungen, Modus};
 
 pub const SCHRIFT: &[u8] = include_bytes!("../assets/DejaVuSans-Bold.ttf");
@@ -148,7 +149,7 @@ pub fn testdruck(e: &Einstellungen) -> Dokument {
         rechteck(&mut el, mx + e.feld_versatz_x, my + e.feld_versatz_y, e.feld_breite, e.feld_hoehe);
         linie(&mut el, &[(mx - 3.0, my), (mx + 3.0, my)], false);
         linie(&mut el, &[(mx, my - 3.0), (mx, my + 3.0)], false);
-        text(&mut el, mx, (my - r + 8.0).max(4.0), 9.0, &format!("Pos. {pos}"), Ausrichtung::Mitte);
+        text(&mut el, mx, (my - r + 8.0).max(4.0), 9.0, &format!("{} {pos}", t("Pos.", "Pos.")), Ausrichtung::Mitte);
 
         if e.modus == Modus::Einzeln {
             // Eckmarken zum genauen Auflegen der Plakette
@@ -156,17 +157,17 @@ pub fn testdruck(e: &Einstellungen) -> Dokument {
                 let (x, y) = (mx + dx * (r + 2.0), my + dy * (r + 2.0));
                 linie(&mut el, &[(x, y - dy * 8.0), (x, y), (x - dx * 8.0, y)], false);
             }
-            for (i, t) in [
-                "SCHABLONE – Plakette hier mit Trägerpapier auflegen,",
-                "nur am Rand mit ablösbarem Klebeband fixieren (nicht über das Feld).",
-                "Blatt mit dieser Seite nach oben, Pfeil zuerst einziehen.",
+            for (i, zeile) in [
+                t("SCHABLONE – Plakette hier mit Trägerpapier auflegen,", "TEMPLATE – place the badge here together with its backing paper,"),
+                t("nur am Rand mit ablösbarem Klebeband fixieren (nicht über das Feld).", "fix it at the edge only with removable tape (not over the field)."),
+                t("Blatt mit dieser Seite nach oben, Pfeil zuerst einziehen.", "Feed the sheet with this side up, arrow first."),
             ]
             .iter()
             .enumerate()
             {
-                text(&mut el, 20.0, my + r + 14.0 + i as f32 * 5.0, 9.0, t, Ausrichtung::Links);
+                text(&mut el, 20.0, my + r + 14.0 + i as f32 * 5.0, 9.0, zeile, Ausrichtung::Links);
             }
-            text(&mut el, mx, 10.0, 14.0, "↑ EINZUG", Ausrichtung::Mitte);
+            text(&mut el, mx, 10.0, 14.0, t("↑ EINZUG", "↑ FEED"), Ausrichtung::Mitte);
         }
     }
     Dokument { breite, hoehe, seiten: vec![Seite { elemente: el }] }

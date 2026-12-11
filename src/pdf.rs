@@ -1,5 +1,6 @@
 //! PDF-Ausgabe in Originalgröße.
 
+use crate::sprache::t;
 use crate::layout::{textbreite_mm, Ausrichtung, Dokument, Element, LINIENSTAERKE_MM, PT_PRO_MM, SCHRIFT};
 use printpdf::*;
 use std::io::{BufWriter, Cursor};
@@ -9,7 +10,7 @@ pub fn speichern(d: &Dokument, ziel: &Path) -> Result<(), String> {
     let (doc, s1, l1) = PdfDocument::new("Umweltplaketten", Mm(d.breite), Mm(d.hoehe), "Druck");
     let font = doc
         .add_external_font(Cursor::new(SCHRIFT))
-        .map_err(|err| format!("Schrift einbetten: {err}"))?;
+        .map_err(|err| format!("{}: {err}", t("Schrift einbetten", "Embedding font")))?;
 
     for (i, seite) in d.seiten.iter().enumerate() {
         let (s, l) = if i == 0 { (s1, l1) } else { doc.add_page(Mm(d.breite), Mm(d.hoehe), "Druck") };
@@ -37,6 +38,6 @@ pub fn speichern(d: &Dokument, ziel: &Path) -> Result<(), String> {
         }
     }
 
-    let datei = std::fs::File::create(ziel).map_err(|err| format!("PDF anlegen: {err}"))?;
-    doc.save(&mut BufWriter::new(datei)).map_err(|err| format!("PDF speichern: {err}"))
+    let datei = std::fs::File::create(ziel).map_err(|err| format!("{}: {err}", t("PDF anlegen", "Creating PDF")))?;
+    doc.save(&mut BufWriter::new(datei)).map_err(|err| format!("{}: {err}", t("PDF speichern", "Saving PDF")))
 }

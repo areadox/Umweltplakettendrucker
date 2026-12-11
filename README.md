@@ -34,7 +34,9 @@ Beim Start fragt das Programm im Hintergrund nach, ob es auf GitHub eine neuere 
 1. **„Jetzt aktualisieren“** lädt die passende Datei für Ihr System herunter und ersetzt das Programm.
 2. **„Jetzt neu starten“** startet die neue Version.
 
-Einstellungen, Kalibrierung und Protokoll bleiben dabei erhalten. Oben rechts stehen die installierte Version und ein ⟳-Knopf, mit dem Sie jederzeit selbst nach Updates suchen können. Ohne Internet passiert nichts weiter, das Programm lässt sich normal benutzen.
+Einstellungen, Kalibrierung und Protokoll bleiben dabei erhalten. Oben rechts stehen die installierte Version und ein ⟳-Knopf, mit dem Sie jederzeit selbst nach Updates suchen können. Dieselbe Suche gibt es im Menü **Info**. Ohne Internet passiert nichts weiter, das Programm lässt sich normal benutzen.
+
+Das Programm nutzt die Zertifikate und die Proxy-Einstellungen des Systems (`HTTPS_PROXY`). Updates funktionieren deshalb auch in Firmennetzen.
 
 ## Funktionen
 
@@ -51,6 +53,8 @@ Einstellungen, Kalibrierung und Protokoll bleiben dabei erhalten. Oben rechts st
 - **Druckprotokoll** `druckprotokoll.csv` (Datum, Uhrzeit, Kennzeichen, Plakette, Bogen, Position, Bemerkung), öffnet direkt in Excel
 - Hinweis bei ungewöhnlichem Kennzeichenformat
 - Update-Funktion über GitHub-Releases
+- **Deutsch und Englisch**: Beim ersten Start richtet sich die Sprache nach dem System. Umschalten geht oben rechts mit **DE/EN** oder im Menü **Info**. Die Testdrucke und das Protokoll folgen ebenfalls der gewählten Sprache.
+- Menü **Info** mit **Hilfe** (auch mit **F1**), **Über**, Update-Suche und Sprachwahl
 
 ## Einzelplakette (abgetrennte Plakette)
 

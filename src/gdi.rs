@@ -3,6 +3,7 @@
 //! Etikettgröße), gezeichnet wird in echten Millimetern unter Abzug des
 //! nicht bedruckbaren Randes des Druckers.
 
+use crate::sprache::t;
 use crate::layout::{Ausrichtung, Dokument, Element, LINIENSTAERKE_MM, SCHRIFT, SCHRIFT_NAME};
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
@@ -67,18 +68,18 @@ pub fn standarddrucker() -> Option<String> {
 unsafe fn devmode(drucker: &[u16], breite_mm: f32, hoehe_mm: f32) -> Result<Vec<u64>, String> {
     let mut h = null_mut();
     if OpenPrinterW(drucker.as_ptr(), &mut h, null()) == 0 {
-        return Err("Drucker konnte nicht geöffnet werden.".into());
+        return Err(t("Drucker konnte nicht geöffnet werden.", "Could not open the printer.").into());
     }
     let groesse = DocumentPropertiesW(null_mut(), h, drucker.as_ptr(), null_mut(), null(), 0);
     if groesse <= 0 {
         ClosePrinter(h);
-        return Err("Druckereinstellungen nicht lesbar.".into());
+        return Err(t("Druckereinstellungen nicht lesbar.", "Could not read printer settings.").into());
     }
     let mut puffer = vec![0u64; (groesse as usize).div_ceil(8)];
     let dm = puffer.as_mut_ptr() as *mut DEVMODEW;
     if DocumentPropertiesW(null_mut(), h, drucker.as_ptr(), dm, null(), DM_OUT_BUFFER) < 0 {
         ClosePrinter(h);
-        return Err("Druckereinstellungen nicht lesbar.".into());
+        return Err(t("Druckereinstellungen nicht lesbar.", "Could not read printer settings.").into());
     }
 
     let a4 = (breite_mm - 210.0).abs() < 0.5 && (hoehe_mm - 297.0).abs() < 0.5;
@@ -107,7 +108,7 @@ pub fn drucken(d: &Dokument, drucker: &str, titel: &str) -> Result<(), String> {
         let dm = devmode(&name, d.breite, d.hoehe)?;
         let hdc = CreateDCW(wide("WINSPOOL").as_ptr(), name.as_ptr(), null(), dm.as_ptr() as *const DEVMODEW);
         if hdc.is_null() {
-            return Err(format!("Drucker „{drucker}“ nicht verfügbar."));
+            return Err(if crate::sprache::en() { format!("Printer “{drucker}” is not available.") } else { format!("Drucker „{drucker}“ nicht verfügbar.") });
         }
 
         // Eingebettete Schrift nur für dieses Programm laden
@@ -142,7 +143,7 @@ unsafe fn seiten_drucken(hdc: HDC, d: &Dokument, titel: &str) -> Result<(), Stri
         fwType: 0,
     };
     if StartDocW(hdc, &info) <= 0 {
-        return Err("Druckauftrag konnte nicht gestartet werden.".into());
+        return Err(t("Druckauftrag konnte nicht gestartet werden.", "Could not start the print job.").into());
     }
 
     let stift = CreatePen(PS_SOLID, ((LINIENSTAERKE_MM / 25.4 * dpi_x).round() as i32).max(1), 0);
@@ -152,7 +153,7 @@ unsafe fn seiten_drucken(hdc: HDC, d: &Dokument, titel: &str) -> Result<(), Stri
         if StartPage(hdc) <= 0 {
             AbortDoc(hdc);
             DeleteObject(stift as _);
-            return Err("Seite konnte nicht gestartet werden.".into());
+            return Err(t("Seite konnte nicht gestartet werden.", "Could not start the page.").into());
         }
         let alter_stift = SelectObject(hdc, stift as _);
         SetBkMode(hdc, TRANSPARENT as _);
@@ -197,13 +198,13 @@ unsafe fn seiten_drucken(hdc: HDC, d: &Dokument, titel: &str) -> Result<(), Stri
         if EndPage(hdc) <= 0 {
             AbortDoc(hdc);
             DeleteObject(stift as _);
-            return Err("Seite konnte nicht gedruckt werden.".into());
+            return Err(t("Seite konnte nicht gedruckt werden.", "Could not print the page.").into());
         }
     }
 
     DeleteObject(stift as _);
     if EndDoc(hdc) <= 0 {
-        return Err("Druckauftrag konnte nicht abgeschlossen werden.".into());
+        return Err(t("Druckauftrag konnte nicht abgeschlossen werden.", "Could not finish the print job.").into());
     }
     Ok(())
 }

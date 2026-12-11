@@ -5,7 +5,12 @@ mod config;
 mod layout;
 mod pdf;
 mod protokoll;
+mod sprache;
 mod update;
+
+use sprache::{en, t, Sprache};
+
+const REPO: &str = "https://github.com/areadox/Umweltplakettendrucker";
 
 use std::sync::{Arc, Mutex};
 
@@ -17,7 +22,7 @@ mod gdi {
     pub fn drucker_liste() -> Vec<String> { Vec::new() }
     pub fn standarddrucker() -> Option<String> { None }
     pub fn drucken(_: &crate::layout::Dokument, _: &str, _: &str) -> Result<(), String> {
-        Err("Direktdruck gibt es nur unter Windows.".into())
+        Err(crate::sprache::t("Direktdruck gibt es nur unter Windows.", "Direct printing is only available on Windows.").into())
     }
 }
 
@@ -34,9 +39,9 @@ enum Plakette {
 impl Plakette {
     fn text(self) -> &'static str {
         match self {
-            Plakette::Gruen => "4 (grün)",
-            Plakette::Gelb => "3 (gelb)",
-            Plakette::Rot => "2 (rot)",
+            Plakette::Gruen => t("4 (grün)", "4 (green)"),
+            Plakette::Gelb => t("3 (gelb)", "3 (yellow)"),
+            Plakette::Rot => t("2 (rot)", "2 (red)"),
         }
     }
     fn farbe(self) -> Color32 {
@@ -73,6 +78,8 @@ struct App {
     fehler: bool,
     update: Arc<Mutex<UpdateStatus>>,
     ctx: egui::Context,
+    hilfe_offen: bool,
+    ueber_offen: bool,
 }
 
 /// Großbuchstaben, Mehrfach-Leerzeichen entfernen.
@@ -133,10 +140,14 @@ fn oeffnen(pfad: impl AsRef<std::ffi::OsStr>) {
 
 impl App {
     fn new(ctx: egui::Context) -> Self {
+        let e = Einstellungen::laden();
+        sprache::setzen(e.sprache);
         let app = Self {
+            hilfe_offen: false,
+            ueber_offen: false,
             update: Arc::new(Mutex::new(UpdateStatus::Aktuell)),
             ctx,
-            e: Einstellungen::laden(),
+            e,
             ansicht: Ansicht::Druck,
             eingabe: String::new(),
             bemerkung: String::new(),
@@ -194,22 +205,33 @@ impl App {
                 UpdateStatus::Verfuegbar(r) => {
                     ui.colored_label(
                         Color32::from_rgb(60, 160, 70),
-                        format!("Neue Version {} verfügbar (installiert: {}).", r.version, update::VERSION),
+                        if en() {
+                            format!("New version {} available (installed: {}).", r.version, update::VERSION)
+                        } else {
+                            format!("Neue Version {} verfügbar (installiert: {}).", r.version, update::VERSION)
+                        },
                     );
-                    if ui.button("Jetzt aktualisieren").clicked() {
+                    if ui.button(t("Jetzt aktualisieren", "Update now")).clicked() {
                         self.update_installieren(r.clone());
                     }
-                    if ui.link("Was ist neu?").clicked() {
+                    if ui.link(t("Was ist neu?", "What's new?")).clicked() {
                         oeffnen(&r.seite);
                     }
                 }
                 UpdateStatus::Laedt(v) => {
                     ui.spinner();
-                    ui.label(format!("Version {v} wird heruntergeladen und installiert …"));
+                    ui.label(if en() {
+                        format!("Downloading and installing version {v} …")
+                    } else {
+                        format!("Version {v} wird heruntergeladen und installiert …")
+                    });
                 }
                 UpdateStatus::Installiert(v, exe) => {
-                    ui.colored_label(Color32::from_rgb(60, 160, 70), format!("Version {v} ist installiert."));
-                    if ui.button("Jetzt neu starten").clicked() {
+                    ui.colored_label(
+                        Color32::from_rgb(60, 160, 70),
+                        if en() { format!("Version {v} is installed.") } else { format!("Version {v} ist installiert.") },
+                    );
+                    if ui.button(t("Jetzt neu starten", "Restart now")).clicked() {
                         let _ = self.e.speichern();
                         update::neu_starten(&exe);
                     }
@@ -258,20 +280,24 @@ impl App {
     /// Gibt das Dokument direkt auf dem Drucker oder als PDF aus.
     fn ausgeben(&mut self, d: &layout::Dokument, direkt: bool, name: &str) -> Result<String, String> {
         if direkt {
-            let drucker = self.drucker_name().ok_or("Kein Drucker ausgewählt.")?;
+            let drucker = self.drucker_name().ok_or(t("Kein Drucker ausgewählt.", "No printer selected."))?;
             gdi::drucken(d, &drucker, name)?;
-            Ok(format!("an „{drucker}“ gesendet"))
+            Ok(if en() { format!("sent to “{drucker}”") } else { format!("an „{drucker}“ gesendet") })
         } else {
             let ziel = Self::pdf_pfad(name);
             pdf::speichern(d, &ziel)?;
             oeffnen(&ziel);
-            Ok("als PDF geöffnet – beim Drucken „Tatsächliche Größe“ / 100 % wählen".into())
+            Ok(t(
+                "als PDF geöffnet – beim Drucken „Tatsächliche Größe“ / 100 % wählen",
+                "opened as PDF – choose “Actual size” / 100 % when printing",
+            )
+            .into())
         }
     }
 
     fn drucken(&mut self, direkt: bool) {
         if self.liste.is_empty() {
-            self.fehler("Keine Kennzeichen in der Liste.");
+            self.fehler(t("Keine Kennzeichen in der Liste.", "No plates in the list."));
             return;
         }
         let kz: Vec<String> = self.liste.iter().map(|a| a.kennzeichen.clone()).collect();
@@ -310,26 +336,29 @@ impl App {
         let boegen = plaetze.last().map(|p| p.bogen).unwrap_or(1);
         let anzahl = self.liste.len();
         self.liste.clear();
-        let text = match self.e.modus {
-            Modus::Bogen => format!(
-                "{anzahl} Kennzeichen auf {boegen} Bogen {wie}. Nächste freie Position: {}",
-                self.e.naechste_position
-            ),
-            Modus::Einzeln => format!(
+        let pos = self.e.naechste_position;
+        let text = match (self.e.modus, en()) {
+            (Modus::Bogen, false) => format!("{anzahl} Kennzeichen auf {boegen} Bogen {wie}. Nächste freie Position: {pos}"),
+            (Modus::Bogen, true) => format!("{anzahl} plate(s) on {boegen} sheet(s) {wie}. Next free position: {pos}"),
+            (Modus::Einzeln, false) => format!(
                 "{anzahl} Seite(n) {wie}. Pro Seite eine Plakette auf das Trägerblatt legen, manuellen Einzug nutzen."
             ),
-            Modus::Rolle => format!("{anzahl} Etikett(en) {wie}."),
+            (Modus::Einzeln, true) => format!(
+                "{anzahl} page(s) {wie}. Place one badge on the carrier sheet per page, use the manual feed."
+            ),
+            (Modus::Rolle, false) => format!("{anzahl} Etikett(en) {wie}."),
+            (Modus::Rolle, true) => format!("{anzahl} label(s) {wie}."),
         };
         match prot {
             Ok(()) => self.info(text),
-            Err(err) => self.fehler(format!("Gedruckt, aber {err}")),
+            Err(err) => self.fehler(format!("{} {err}", t("Gedruckt, aber", "Printed, but"))),
         }
     }
 
     fn testdruck(&mut self, direkt: bool) {
         let dok = layout::testdruck(&self.e);
         match self.ausgeben(&dok, direkt, "Plaketten_Testdruck") {
-            Ok(wie) => self.info(format!("Testdruck {wie}.")),
+            Ok(wie) => self.info(format!("{} {wie}.", t("Testdruck", "Test print"))),
             Err(err) => self.fehler(err),
         }
     }
@@ -337,10 +366,11 @@ impl App {
     /// Druckerauswahl für den aktuellen Modus
     fn druckerwahl(&mut self, ui: &mut egui::Ui) {
         ui.horizontal(|ui| {
-            ui.label("Drucker:");
+            ui.label(t("Drucker:", "Printer:"));
+            let std_name = t("Standarddrucker", "Default printer");
             let std_text = match &self.standard {
-                Some(s) => format!("Standarddrucker ({s})"),
-                None => "Standarddrucker".to_string(),
+                Some(s) => format!("{std_name} ({s})"),
+                None => std_name.to_string(),
             };
             let drucker = self.drucker.clone();
             let aktuell = self.e.drucker_mut();
@@ -358,7 +388,7 @@ impl App {
             if *aktuell != vorher {
                 let _ = self.e.speichern();
             }
-            if ui.small_button("⟳").on_hover_text("Druckerliste neu laden").clicked() {
+            if ui.small_button("⟳").on_hover_text(t("Druckerliste neu laden", "Reload printer list")).clicked() {
                 self.drucker = gdi::drucker_liste();
                 self.standard = gdi::standarddrucker();
             }
@@ -400,7 +430,7 @@ impl App {
             painter.rect_filled(feld, 1.0, Color32::WHITE);
             painter.rect_stroke(feld, 1.0, Stroke::new(0.5_f32, Color32::GRAY));
             let txt = kz.unwrap_or_else(|| {
-                if pos < start { "belegt".into() } else { format!("{pos}") }
+                if pos < start { t("belegt", "used").into() } else { format!("{pos}") }
             });
             painter.text(fc, Align2::CENTER_CENTER, txt, FontId::proportional((fh * 0.55).max(8.0)), Color32::BLACK);
 
@@ -421,11 +451,11 @@ impl App {
     fn druckansicht(&mut self, ui: &mut egui::Ui) {
         ui.columns(2, |cols| {
             let ui = &mut cols[0];
-            ui.heading("Kennzeichen");
+            ui.heading(t("Kennzeichen", "Number plate"));
             ui.horizontal(|ui| {
                 let r = ui.add(
                     egui::TextEdit::singleline(&mut self.eingabe)
-                        .hint_text("z. B. B-AB 1234")
+                        .hint_text(t("z. B. B-AB 1234", "e.g. B-AB 1234"))
                         .desired_width(160.0)
                         .font(egui::TextStyle::Heading),
                 );
@@ -437,22 +467,26 @@ impl App {
                         }
                     });
                 let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                if ui.button("Hinzufügen").clicked() || enter {
+                if ui.button(t("Hinzufügen", "Add")).clicked() || enter {
                     self.hinzufuegen();
                     r.request_focus();
                 }
             });
             ui.horizontal(|ui| {
-                ui.label("Bemerkung:");
-                ui.add(egui::TextEdit::singleline(&mut self.bemerkung).hint_text("optional, z. B. Auftragsnr.").desired_width(220.0));
+                ui.label(t("Bemerkung:", "Note:"));
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.bemerkung)
+                        .hint_text(t("optional, z. B. Auftragsnr.", "optional, e.g. order no."))
+                        .desired_width(220.0),
+                );
             });
             let vorschau_kz = normalisieren(&self.eingabe);
             if !vorschau_kz.is_empty() && !sieht_gueltig_aus(&vorschau_kz) {
-                ui.colored_label(Color32::from_rgb(200, 120, 0), "⚠ Ungewöhnliches Kennzeichenformat – bitte prüfen.");
+                ui.colored_label(Color32::from_rgb(200, 120, 0), t("⚠ Ungewöhnliches Kennzeichenformat – bitte prüfen.", "⚠ Unusual plate format – please check."));
             }
 
             ui.separator();
-            ui.label(format!("Warteschlange ({}):", self.liste.len()));
+            ui.label(format!("{} ({}):", t("Warteschlange", "Queue"), self.liste.len()));
             let mut loeschen = None;
             egui::ScrollArea::vertical().max_height(260.0).show(ui, |ui| {
                 for (i, a) in self.liste.iter().enumerate() {
@@ -474,41 +508,53 @@ impl App {
 
             ui.separator();
             if self.e.modus == Modus::Einzeln {
-                ui.label("Einzelplakette: eine Seite pro Kennzeichen – Plakette jeweils auf das Trägerblatt legen.");
+                ui.label(t(
+                    "Einzelplakette: eine Seite pro Kennzeichen – Plakette jeweils auf das Trägerblatt legen.",
+                    "Single badge: one page per plate – place each badge on the carrier sheet.",
+                ));
             } else if self.e.modus == Modus::Rolle {
                 ui.label(format!(
-                    "Rolle: ein Etikett pro Kennzeichen ({} × {} mm).",
+                    "{} ({} × {} mm).",
+                    t("Rolle: ein Etikett pro Kennzeichen", "Roll: one label per plate"),
                     self.e.rolle_breite, self.e.rolle_hoehe
                 ));
             } else { ui.horizontal(|ui| {
-                ui.label("Startposition auf dem Bogen:");
+                ui.label(t("Startposition auf dem Bogen:", "Start position on the sheet:"));
                 let max = self.e.pro_bogen();
                 if ui.add(egui::DragValue::new(&mut self.e.naechste_position).range(1..=max)).changed() {
                     let _ = self.e.speichern();
                 }
-                ui.weak(format!("von {max} (oder in der Vorschau anklicken)"));
+                ui.weak(if en() {
+                    format!("of {max} (or click in the preview)")
+                } else {
+                    format!("von {max} (oder in der Vorschau anklicken)")
+                });
             }); }
             ui.add_space(6.0);
             self.druckerwahl(ui);
             ui.horizontal(|ui| {
                 let aktiv = !self.liste.is_empty();
-                if ui.add_enabled(aktiv && cfg!(windows), egui::Button::new("Drucken")).clicked() {
+                if ui.add_enabled(aktiv && cfg!(windows), egui::Button::new(t("Drucken", "Print"))).clicked() {
                     self.drucken(true);
                 }
-                if ui.add_enabled(aktiv, egui::Button::new("Als PDF")).on_hover_text("PDF erzeugen und im Standard-Viewer öffnen").clicked() {
+                if ui
+                    .add_enabled(aktiv, egui::Button::new(t("Als PDF", "As PDF")))
+                    .on_hover_text(t("PDF erzeugen und im Standard-Viewer öffnen", "Create PDF and open it in the default viewer"))
+                    .clicked()
+                {
                     self.drucken(false);
                 }
-                if ui.button("Protokoll öffnen").clicked() {
+                if ui.button(t("Protokoll öffnen", "Open log")).clicked() {
                     let p = protokoll::pfad();
-                    if p.exists() { oeffnen(&p) } else { self.info("Noch kein Protokoll vorhanden.") }
+                    if p.exists() { oeffnen(&p) } else { self.info(t("Noch kein Protokoll vorhanden.", "No log yet.")) }
                 }
             });
 
             let ui = &mut cols[1];
             ui.heading(match self.e.modus {
-                Modus::Rolle => "Etikett (Vorschau 1. Kennzeichen)",
-                Modus::Einzeln => "Trägerblatt (Vorschau 1. Kennzeichen)",
-                Modus::Bogen => "Bogen",
+                Modus::Rolle => t("Etikett (Vorschau 1. Kennzeichen)", "Label (preview of 1st plate)"),
+                Modus::Einzeln => t("Trägerblatt (Vorschau 1. Kennzeichen)", "Carrier sheet (preview of 1st plate)"),
+                Modus::Bogen => t("Bogen", "Sheet"),
             });
             self.vorschau(ui);
         });
@@ -522,59 +568,59 @@ impl App {
             *g |= ui.add(egui::DragValue::new(v).speed(0.1).suffix(" mm").max_decimals(1)).changed();
             ui.end_row();
         }
-        ui.label("Alle Maße in Millimetern, gemessen von der linken bzw. oberen Papierkante. Einmal am echten Bogen mit dem Lineal ausmessen.");
+        ui.label(t("Alle Maße in Millimetern, gemessen von der linken bzw. oberen Papierkante. Einmal am echten Bogen mit dem Lineal ausmessen.", "All measurements in millimetres, from the left or top paper edge. Measure once on a real sheet with a ruler."));
         ui.add_space(6.0);
         let rolle = e.modus == Modus::Rolle;
         let einzeln = e.modus == Modus::Einzeln;
         egui::Grid::new("layout").num_columns(2).spacing([16.0, 6.0]).show(ui, |ui| {
           if einzeln {
-            ui.strong("Einzelplakette auf A4-Trägerblatt"); ui.end_row();
-            mm(ui, "Plakettenmitte – von links", &mut e.einzel_mitte_x, &mut geaendert);
-            mm(ui, "Plakettenmitte – von oben (Einzugskante)", &mut e.einzel_mitte_y, &mut geaendert);
-            mm(ui, "Plakettendurchmesser", &mut e.durchmesser, &mut geaendert);
+            ui.strong(t("Einzelplakette auf A4-Trägerblatt", "Single badge on A4 carrier sheet")); ui.end_row();
+            mm(ui, t("Plakettenmitte – von links", "Badge centre – from left"), &mut e.einzel_mitte_x, &mut geaendert);
+            mm(ui, t("Plakettenmitte – von oben (Einzugskante)", "Badge centre – from top (feed edge)"), &mut e.einzel_mitte_y, &mut geaendert);
+            mm(ui, t("Plakettendurchmesser", "Badge diameter"), &mut e.durchmesser, &mut geaendert);
           } else if rolle {
-            ui.strong("Etikett auf der Rolle"); ui.end_row();
-            mm(ui, "Etikettbreite", &mut e.rolle_breite, &mut geaendert);
-            mm(ui, "Etiketthöhe (in Laufrichtung)", &mut e.rolle_hoehe, &mut geaendert);
-            mm(ui, "Plakettenmitte – von links", &mut e.rolle_mitte_x, &mut geaendert);
-            mm(ui, "Plakettenmitte – von oben", &mut e.rolle_mitte_y, &mut geaendert);
-            mm(ui, "Plakettendurchmesser", &mut e.durchmesser, &mut geaendert);
+            ui.strong(t("Etikett auf der Rolle", "Label on the roll")); ui.end_row();
+            mm(ui, t("Etikettbreite", "Label width"), &mut e.rolle_breite, &mut geaendert);
+            mm(ui, t("Etiketthöhe (in Laufrichtung)", "Label height (feed direction)"), &mut e.rolle_hoehe, &mut geaendert);
+            mm(ui, t("Plakettenmitte – von links", "Badge centre – from left"), &mut e.rolle_mitte_x, &mut geaendert);
+            mm(ui, t("Plakettenmitte – von oben", "Badge centre – from top"), &mut e.rolle_mitte_y, &mut geaendert);
+            mm(ui, t("Plakettendurchmesser", "Badge diameter"), &mut e.durchmesser, &mut geaendert);
           } else {
-            ui.strong("Bogen"); ui.end_row();
-            mm(ui, "Papierbreite", &mut e.papier_breite, &mut geaendert);
-            mm(ui, "Papierhöhe", &mut e.papier_hoehe, &mut geaendert);
-            ui.label("Spalten");
+            ui.strong(t("Bogen", "Sheet")); ui.end_row();
+            mm(ui, t("Papierbreite", "Paper width"), &mut e.papier_breite, &mut geaendert);
+            mm(ui, t("Papierhöhe", "Paper height"), &mut e.papier_hoehe, &mut geaendert);
+            ui.label(t("Spalten", "Columns"));
             geaendert |= ui.add(egui::DragValue::new(&mut e.spalten).range(1..=10)).changed();
             ui.end_row();
-            ui.label("Reihen");
+            ui.label(t("Reihen", "Rows"));
             geaendert |= ui.add(egui::DragValue::new(&mut e.reihen).range(1..=10)).changed();
             ui.end_row();
-            mm(ui, "Mitte 1. Plakette – von links", &mut e.erste_mitte_x, &mut geaendert);
-            mm(ui, "Mitte 1. Plakette – von oben", &mut e.erste_mitte_y, &mut geaendert);
-            mm(ui, "Abstand Mitte–Mitte waagerecht", &mut e.raster_x, &mut geaendert);
-            mm(ui, "Abstand Mitte–Mitte senkrecht", &mut e.raster_y, &mut geaendert);
-            mm(ui, "Plakettendurchmesser", &mut e.durchmesser, &mut geaendert);
+            mm(ui, t("Mitte 1. Plakette – von links", "Centre of 1st badge – from left"), &mut e.erste_mitte_x, &mut geaendert);
+            mm(ui, t("Mitte 1. Plakette – von oben", "Centre of 1st badge – from top"), &mut e.erste_mitte_y, &mut geaendert);
+            mm(ui, t("Abstand Mitte–Mitte waagerecht", "Centre-to-centre spacing horizontal"), &mut e.raster_x, &mut geaendert);
+            mm(ui, t("Abstand Mitte–Mitte senkrecht", "Centre-to-centre spacing vertical"), &mut e.raster_y, &mut geaendert);
+            mm(ui, t("Plakettendurchmesser", "Badge diameter"), &mut e.durchmesser, &mut geaendert);
           }
 
-            ui.strong("Kennzeichenfeld"); ui.end_row();
-            mm(ui, "Feldmitte rechts von Plakettenmitte", &mut e.feld_versatz_x, &mut geaendert);
-            mm(ui, "Feldmitte unter Plakettenmitte", &mut e.feld_versatz_y, &mut geaendert);
-            mm(ui, "Feldbreite", &mut e.feld_breite, &mut geaendert);
-            mm(ui, "Feldhöhe", &mut e.feld_hoehe, &mut geaendert);
-            ui.label("Max. Schriftgröße");
+            ui.strong(t("Kennzeichenfeld", "Plate field")); ui.end_row();
+            mm(ui, t("Feldmitte rechts von Plakettenmitte", "Field centre right of badge centre"), &mut e.feld_versatz_x, &mut geaendert);
+            mm(ui, t("Feldmitte unter Plakettenmitte", "Field centre below badge centre"), &mut e.feld_versatz_y, &mut geaendert);
+            mm(ui, t("Feldbreite", "Field width"), &mut e.feld_breite, &mut geaendert);
+            mm(ui, t("Feldhöhe", "Field height"), &mut e.feld_hoehe, &mut geaendert);
+            ui.label(t("Max. Schriftgröße", "Max. font size"));
             geaendert |= ui.add(egui::DragValue::new(&mut e.schrift_max_pt).speed(0.5).range(8.0..=60.0).suffix(" pt")).changed();
             ui.end_row();
 
-            ui.strong(if rolle { "Kalibrierung Etikettendrucker" } else { "Kalibrierung Drucker" }); ui.end_row();
+            ui.strong(if rolle { t("Kalibrierung Etikettendrucker", "Label printer calibration") } else { t("Kalibrierung Drucker", "Printer calibration") }); ui.end_row();
             if einzeln {
-                mm(ui, "Versatz nach rechts (+) / links (−)", &mut e.einzel_kalib_x, &mut geaendert);
-                mm(ui, "Versatz nach unten (+) / oben (−)", &mut e.einzel_kalib_y, &mut geaendert);
+                mm(ui, t("Versatz nach rechts (+) / links (−)", "Offset right (+) / left (−)"), &mut e.einzel_kalib_x, &mut geaendert);
+                mm(ui, t("Versatz nach unten (+) / oben (−)", "Offset down (+) / up (−)"), &mut e.einzel_kalib_y, &mut geaendert);
             } else if rolle {
-                mm(ui, "Versatz nach rechts (+) / links (−)", &mut e.rolle_kalib_x, &mut geaendert);
-                mm(ui, "Versatz nach unten (+) / oben (−)", &mut e.rolle_kalib_y, &mut geaendert);
+                mm(ui, t("Versatz nach rechts (+) / links (−)", "Offset right (+) / left (−)"), &mut e.rolle_kalib_x, &mut geaendert);
+                mm(ui, t("Versatz nach unten (+) / oben (−)", "Offset down (+) / up (−)"), &mut e.rolle_kalib_y, &mut geaendert);
             } else {
-                mm(ui, "Versatz nach rechts (+) / links (−)", &mut e.kalib_x, &mut geaendert);
-                mm(ui, "Versatz nach unten (+) / oben (−)", &mut e.kalib_y, &mut geaendert);
+                mm(ui, t("Versatz nach rechts (+) / links (−)", "Offset right (+) / left (−)"), &mut e.kalib_x, &mut geaendert);
+                mm(ui, t("Versatz nach unten (+) / oben (−)", "Offset down (+) / up (−)"), &mut e.kalib_y, &mut geaendert);
             }
         });
         if self.e.modus == Modus::Bogen && self.e.naechste_position > self.e.pro_bogen() {
@@ -583,18 +629,18 @@ impl App {
         ui.add_space(10.0);
         self.druckerwahl(ui);
         ui.horizontal(|ui| {
-            let t = match self.e.modus {
-                Modus::Rolle => "Testdruck (ein Etikett)",
-                Modus::Einzeln => "Schablone / Trägerblatt drucken",
-                Modus::Bogen => "Testdruck auf Normalpapier",
+            let knopf = match self.e.modus {
+                Modus::Rolle => t("Testdruck (ein Etikett)", "Test print (one label)"),
+                Modus::Einzeln => t("Schablone / Trägerblatt drucken", "Print template / carrier sheet"),
+                Modus::Bogen => t("Testdruck auf Normalpapier", "Test print on plain paper"),
             };
-            if ui.add_enabled(cfg!(windows), egui::Button::new(t)).clicked() {
+            if ui.add_enabled(cfg!(windows), egui::Button::new(knopf)).clicked() {
                 self.testdruck(true);
             }
-            if ui.button("Als PDF").clicked() {
+            if ui.button(t("Als PDF", "As PDF")).clicked() {
                 self.testdruck(false);
             }
-            if ui.button("Standardwerte").clicked() {
+            if ui.button(t("Standardwerte", "Defaults")).clicked() {
                 let (pos, modus) = (self.e.naechste_position, self.e.modus);
                 self.e = Einstellungen::default();
                 self.e.naechste_position = pos;
@@ -604,11 +650,11 @@ impl App {
         });
         ui.add_space(6.0);
         if self.e.modus == Modus::Einzeln {
-            ui.weak("Ablauf: Schablone auf Normalpapier drucken → das ist Ihr Trägerblatt (mehrfach verwendbar) → Plakette samt Trägerpapier auf den Kreis legen und am Rand mit ablösbarem Klebeband fixieren → Testkennzeichen drucken → Abweichung als Versatz eintragen.");
+            ui.weak(t("Ablauf: Schablone auf Normalpapier drucken → das ist Ihr Trägerblatt (mehrfach verwendbar) → Plakette samt Trägerpapier auf den Kreis legen und am Rand mit ablösbarem Klebeband fixieren → Testkennzeichen drucken → Abweichung als Versatz eintragen.", "Steps: print the template on plain paper → this is your reusable carrier sheet → place the badge with its backing paper on the circle and fix it at the edge with removable tape → print a test plate → enter the deviation as offset."));
         } else if self.e.modus == Modus::Rolle {
-            ui.weak("Ablauf: Im Treiber des Etikettendruckers dieselbe Etikettgröße einstellen → Testdruck auf ein billiges Leeretikett → Abweichung zum Kennzeichenfeld messen → Versatz eintragen.");
+            ui.weak(t("Ablauf: Im Treiber des Etikettendruckers dieselbe Etikettgröße einstellen → Testdruck auf ein billiges Leeretikett → Abweichung zum Kennzeichenfeld messen → Versatz eintragen.", "Steps: set the same label size in the label printer driver → test print on a cheap blank label → measure the deviation from the plate field → enter the offset."));
         } else {
-        ui.weak("Ablauf: Testdruck drucken → auf einen Plakettenbogen legen und gegen das Licht halten → Abweichung messen → Versatz eintragen → erneut testen.");
+        ui.weak(t("Ablauf: Testdruck drucken → auf einen Plakettenbogen legen und gegen das Licht halten → Abweichung messen → Versatz eintragen → erneut testen.", "Steps: print the test → put it on a badge sheet and hold it against the light → measure the deviation → enter the offset → test again."));
         }
         if geaendert {
             if let Err(err) = self.e.speichern() {
@@ -618,23 +664,192 @@ impl App {
     }
 }
 
+impl App {
+    fn sprache_setzen(&mut self, s: Sprache) {
+        self.e.sprache = s;
+        sprache::setzen(s);
+        let _ = self.e.speichern();
+    }
+
+    /// Menü „Info“: Hilfe, Über, Sprache
+    fn info_menue(&mut self, ui: &mut egui::Ui) {
+        ui.menu_button("Info", |ui| {
+            if ui.button(t("Hilfe  (F1)", "Help  (F1)")).clicked() {
+                self.hilfe_offen = true;
+                ui.close_menu();
+            }
+            if ui.button(t("Über Umweltplakettendrucker", "About Umweltplakettendrucker")).clicked() {
+                self.ueber_offen = true;
+                ui.close_menu();
+            }
+            if ui.button(t("Nach Updates suchen", "Check for updates")).clicked() {
+                self.update_pruefen();
+                ui.close_menu();
+            }
+            ui.separator();
+            ui.label(t("Sprache / Language", "Language / Sprache"));
+            let mut s = self.e.sprache;
+            ui.radio_value(&mut s, Sprache::De, "Deutsch");
+            ui.radio_value(&mut s, Sprache::En, "English");
+            ui.radio_value(&mut s, Sprache::Auto, t("Systemsprache", "System language"));
+            if s != self.e.sprache {
+                self.sprache_setzen(s);
+            }
+        });
+    }
+
+    fn hilfe_fenster(&mut self, ctx: &egui::Context) {
+        let mut offen = self.hilfe_offen;
+        egui::Window::new(t("Hilfe", "Help"))
+            .open(&mut offen)
+            .default_size([620.0, 560.0])
+            .collapsible(false)
+            .show(ctx, |ui| {
+                egui::ScrollArea::vertical().show(ui, |ui| {
+                    let abschnitt = |ui: &mut egui::Ui, titel: &str, text: &str| {
+                        ui.add_space(6.0);
+                        ui.strong(titel);
+                        ui.label(text);
+                    };
+                    abschnitt(ui, t("Wofür ist das Programm?", "What is this program for?"), t(
+                        "Es druckt Kennzeichen auf echte, offizielle Blanko-Umweltplaketten. Die Plakette selbst erzeugt es nicht.",
+                        "It prints number plates onto genuine, official blank German emission badges (Umweltplaketten). It does not create the badge itself.",
+                    ));
+                    abschnitt(ui, t("Schnellstart", "Quick start"), t(
+                        "1. Oben wählen, worauf gedruckt wird: A4-Bogen, Einzelplakette oder Etikettenrolle.\n\
+                         2. Beim ersten Mal unter „Layout & Kalibrierung“ die Maße eintragen und einen Testdruck machen.\n\
+                         3. Unter „Drucken“ das Kennzeichen eingeben, Plakette (4/3/2) wählen, Enter drücken.\n\
+                         4. Drucker wählen und „Drucken“ klicken – oder „Als PDF“.",
+                        "1. At the top, choose what you print on: A4 sheet, single badge or label roll.\n\
+                         2. The first time, enter the measurements under “Layout & calibration” and make a test print.\n\
+                         3. Under “Print”, type the plate, choose the badge (4/3/2) and press Enter.\n\
+                         4. Choose the printer and click “Print” – or “As PDF”.",
+                    ));
+                    abschnitt(ui, t("Druckmodi", "Print modes"), t(
+                        "A4-Bogen: mehrere Plaketten auf einem Bogen. Das Programm merkt sich die nächste freie Position; in der Vorschau anklicken ändert sie.\n\
+                         Einzelplakette: für schon abgetrennte Plaketten. Schablone drucken, Plakette auflegen, am Rand mit ablösbarem Klebeband fixieren, über den manuellen Einzug drucken.\n\
+                         Etikettenrolle: ein Etikett pro Kennzeichen. Im Druckertreiber dieselbe Etikettgröße einstellen.",
+                        "A4 sheet: several badges on one sheet. The program remembers the next free position; click in the preview to change it.\n\
+                         Single badge: for badges already cut off. Print the template, place the badge on it, fix it at the edge with removable tape, print via the manual feed.\n\
+                         Label roll: one label per plate. Set the same label size in the printer driver.",
+                    ));
+                    abschnitt(ui, t("Kalibrierung", "Calibration"), t(
+                        "Testdruck auf Normalpapier machen, auf einen Plakettenbogen legen und gegen das Licht halten. Die Abweichung in mm als Versatz eintragen und erneut testen. Jeder Modus hat einen eigenen Versatz.",
+                        "Make a test print on plain paper, put it on a badge sheet and hold it against the light. Enter the deviation in mm as offset and test again. Each mode has its own offset.",
+                    ));
+                    abschnitt(ui, t("Angebrochene Bögen", "Partly used sheets"), t(
+                        "Bogen immer gleich herum einlegen, am besten über den manuellen Einzug. Hochstehende Ränder glatt streichen – lose Plaketten können sich im Laserdrucker lösen. Werden Plaketten abgetrennt, den Modus „Einzelplakette“ verwenden.",
+                        "Always insert the sheet the same way round, preferably via the manual feed. Smooth down raised edges – loose badges can come off in a laser printer. If badges are cut off, use the “Single badge” mode.",
+                    ));
+                    abschnitt(ui, t("Drucker", "Printers"), t(
+                        "Unter Windows druckt das Programm direkt und in Originalgröße. Unter Linux und macOS gibt es nur „Als PDF“ – dort im Druckdialog „Tatsächliche Größe“ / 100 % wählen.\n\
+                         Für Plakettenrollen braucht man einen Thermotransferdrucker mit Farbband. Thermodirektdrucker wie DYMO LabelWriter 550/5XL sind nicht geeignet.",
+                        "On Windows the program prints directly at actual size. On Linux and macOS only “As PDF” is available – choose “Actual size” / 100 % in the print dialog.\n\
+                         Badge rolls need a thermal transfer printer with ribbon. Direct thermal printers such as DYMO LabelWriter 550/5XL are not suitable.",
+                    ));
+                    abschnitt(ui, t("Protokoll und Einstellungen", "Log and settings"), t(
+                        "Jeder Druck wird in druckprotokoll.csv festgehalten (öffnet in Excel). Einstellungen liegen in plakettendruck.json.",
+                        "Every print is recorded in druckprotokoll.csv (opens in Excel). Settings are stored in plakettendruck.json.",
+                    ));
+                    let ordner = config::daten_ordner();
+                    ui.horizontal(|ui| {
+                        ui.weak(ordner.display().to_string());
+                        if ui.small_button(t("Ordner öffnen", "Open folder")).clicked() {
+                            oeffnen(&ordner);
+                        }
+                    });
+                    abschnitt(ui, "Updates", t(
+                        "Beim Start sucht das Programm auf GitHub nach einer neuen Version. Ist eine da, erscheint oben eine grüne Leiste: „Jetzt aktualisieren“, danach „Jetzt neu starten“. Einstellungen bleiben erhalten.",
+                        "On start the program checks GitHub for a new version. If there is one, a green bar appears at the top: “Update now”, then “Restart now”. Settings are kept.",
+                    ));
+                    ui.add_space(8.0);
+                    if ui.link(t("Ausführliche Anleitung auf GitHub", "Full guide on GitHub")).clicked() {
+                        oeffnen(format!("{REPO}#readme"));
+                    }
+                });
+            });
+        self.hilfe_offen = offen;
+    }
+
+    fn ueber_fenster(&mut self, ctx: &egui::Context) {
+        let mut offen = self.ueber_offen;
+        egui::Window::new(t("Über", "About"))
+            .open(&mut offen)
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, [0.0, 0.0])
+            .show(ctx, |ui| {
+                ui.vertical_centered(|ui| {
+                    ui.heading("Umweltplakettendrucker");
+                    ui.label(format!("{} {}", t("Version", "Version"), update::VERSION));
+                    ui.add_space(6.0);
+                    ui.label(t(
+                        "Druckt Kennzeichen auf Blanko-Umweltplaketten –\nA4-Bogen, Einzelplakette und Etikettenrolle.",
+                        "Prints number plates onto blank emission badges –\nA4 sheet, single badge and label roll.",
+                    ));
+                    ui.add_space(6.0);
+                    ui.label("© 2026 areadox");
+                    ui.label(t("Freie Software unter der MIT-Lizenz.", "Free software under the MIT License."));
+                    ui.add_space(6.0);
+                    ui.horizontal(|ui| {
+                        if ui.link("GitHub").clicked() {
+                            oeffnen(REPO);
+                        }
+                        ui.label("·");
+                        if ui.link(t("Lizenz", "License")).clicked() {
+                            oeffnen(format!("{REPO}/blob/main/LICENSE"));
+                        }
+                        ui.label("·");
+                        if ui.link("Releases").clicked() {
+                            oeffnen(format!("{REPO}/releases"));
+                        }
+                    });
+                    ui.add_space(6.0);
+                    ui.weak(t(
+                        "Erstellt mit Rust, egui und printpdf.\nSchrift: DejaVu Sans Bold (freie Lizenz).",
+                        "Built with Rust, egui and printpdf.\nFont: DejaVu Sans Bold (free license).",
+                    ));
+                    ui.add_space(6.0);
+                    if ui.button(t("Nach Updates suchen", "Check for updates")).clicked() {
+                        self.update_pruefen();
+                    }
+                });
+            });
+        self.ueber_offen = offen;
+    }
+}
+
 impl eframe::App for App {
     fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if ctx.input(|i| i.key_pressed(egui::Key::F1)) {
+            self.hilfe_offen = true;
+        }
         self.update_leiste(ctx);
         egui::TopBottomPanel::top("tabs").show(ctx, |ui| {
             ui.horizontal(|ui| {
-                ui.selectable_value(&mut self.ansicht, Ansicht::Druck, "Drucken");
-                ui.selectable_value(&mut self.ansicht, Ansicht::Layout, "Layout & Kalibrierung");
+                self.info_menue(ui);
                 ui.separator();
-                ui.label("Druck auf:");
+                ui.selectable_value(&mut self.ansicht, Ansicht::Druck, t("Drucken", "Print"));
+                ui.selectable_value(&mut self.ansicht, Ansicht::Layout, t("Layout & Kalibrierung", "Layout & calibration"));
+                ui.separator();
+                ui.label(t("Druck auf:", "Print on:"));
                 let vorher = self.e.modus;
-                ui.radio_value(&mut self.e.modus, Modus::Bogen, "A4-Bogen");
-                ui.radio_value(&mut self.e.modus, Modus::Einzeln, "Einzelplakette");
-                ui.radio_value(&mut self.e.modus, Modus::Rolle, "Etikettenrolle");
+                ui.radio_value(&mut self.e.modus, Modus::Bogen, t("A4-Bogen", "A4 sheet"));
+                ui.radio_value(&mut self.e.modus, Modus::Einzeln, t("Einzelplakette", "Single badge"));
+                ui.radio_value(&mut self.e.modus, Modus::Rolle, t("Etikettenrolle", "Label roll"));
                 if self.e.modus != vorher {
                     let _ = self.e.speichern();
                 }
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                    // Sprachumschalter
+                    let mut s = if en() { Sprache::En } else { Sprache::De };
+                    let vorher_s = s;
+                    ui.selectable_value(&mut s, Sprache::En, "EN");
+                    ui.selectable_value(&mut s, Sprache::De, "DE");
+                    if s != vorher_s {
+                        self.sprache_setzen(s);
+                    }
+                    ui.separator();
                     let status = self.update.lock().unwrap().clone();
                     match status {
                         UpdateStatus::Pruefe => {
@@ -646,7 +861,11 @@ impl eframe::App for App {
                             }
                         }
                         UpdateStatus::Aktuell => {
-                            if ui.small_button("⟳").on_hover_text("Nach Updates suchen").clicked() {
+                            if ui
+                                .small_button("⟳")
+                                .on_hover_text(t("Nach Updates suchen", "Check for updates"))
+                                .clicked()
+                            {
                                 self.update_pruefen();
                             }
                         }
@@ -666,6 +885,8 @@ impl eframe::App for App {
                 egui::ScrollArea::vertical().show(ui, |ui| self.layoutansicht(ui));
             }
         });
+        self.hilfe_fenster(ctx);
+        self.ueber_fenster(ctx);
     }
 }
 
