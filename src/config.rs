@@ -111,8 +111,11 @@ impl Default for Einstellungen {
             durchmesser: 80.0,
             feld_versatz_x: 0.0,
             feld_versatz_y: 11.5,
-            feld_breite: 57.0,
-            feld_hoehe: 18.0,
+            // Schriftfeld 60 x 20 mm und Durchmesser 80 mm nach 35. BImSchV, Anhang 1.
+            // Die Lage des Feldes regelt die Verordnung nicht in Zahlen – 11,5 mm
+            // unter der Mitte ist am Muster gemessen.
+            feld_breite: 60.0,
+            feld_hoehe: 20.0,
             schrift_max_pt: 26.0,
             kalib_x: 0.0,
             kalib_y: 0.0,

@@ -139,7 +139,7 @@ Die Dateinamen im Release müssen mit `src/update.rs` übereinstimmen, denn die 
 3. Den Drucker auswählen und den **Testdruck auf Normalpapier** drucken. Nur wenn Sie stattdessen über „Als PDF“ drucken: im Druckdialog **„Tatsächliche Größe“ / 100 %** wählen.
 4. Den Testdruck auf einen Plakettenbogen legen und gegen das Licht halten. Weicht er ab, den Versatz unter *Kalibrierung Drucker* eintragen und erneut testen.
 
-Die Standardwerte sind nur geschätzt (2 × 3 Plaketten, Ø 80 mm) und müssen an Ihren Bogen angepasst werden. Das Kennzeichenfeld ist voreingestellt mit 57 × 18 mm, die Feldmitte liegt 11,5 mm unter der Plakettenmitte. Diese Werte stammen aus dem Foto einer Plakette und gelten für alle Modi.
+Die Standardwerte sind nur geschätzt (2 × 3 Plaketten, Ø 80 mm) und müssen an Ihren Bogen angepasst werden. Plakette und Kennzeichenfeld haben feste Vorgaben: Die **35. BImSchV, Anhang 1** schreibt 80 mm Durchmesser und ein Schriftfeld von 60 × 20 mm vor. Diese Werte sind voreingestellt und gelten für alle Modi. Wo genau das Feld liegt, nennt die Verordnung nicht in Zahlen. Voreingestellt sind 11,5 mm unter der Plakettenmitte, am Plakettenmuster gemessen. Wie die Plaketten auf dem Bogen angeordnet sind, ist dagegen Sache des Herstellers und muss ausgemessen werden.
 
 ## Dateien
 
