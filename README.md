@@ -76,6 +76,10 @@ Tintenstrahldrucker sind hier unkritischer. Beim Laserdrucker wird die Plakette 
 
 Bei Thermotransferdruckern ein Farbband verwenden, das zum Plakettenmaterial passt (meist Harz oder Wachs/Harz). So ist der Druck wisch- und wetterfest.
 
+**Welcher Drucker passt?** Geeignet ist ein **Thermotransferdrucker mit Farbband**. Ein reiner **Thermodirektdrucker** ohne Farbband schwärzt nur wärmeempfindliches Thermopapier, auf normalem Plakettenmaterial erscheint damit nichts. Das Programm schickt eine Seite in der eingestellten Etikettgröße an den Treiber, ab Werk 90 × 90 mm, maximal so breit, wie der Drucker drucken kann. Ob die Plakettenrolle für Ihren Drucker gedacht ist, sagt der Plakettenlieferant.
+
+**Nicht geeignet: DYMO LabelWriter 550 / 5XL.** Beide drucken im Thermodirektverfahren, und sie akzeptieren nur Original-DYMO-Rollen mit Chip. Plakettenrollen lassen sich damit also nicht bedrucken.
+
 Die Einstellungen für Bogen und Rolle werden getrennt gespeichert. Beim Wechsel des Modus geht also nichts verloren, auch nicht die nächste freie Bogenposition.
 
 ## Angebrochene Bögen

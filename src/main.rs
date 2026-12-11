@@ -716,19 +716,19 @@ mod pdf_tests {
         let kz: Vec<String> = ["B-AB 1234", "HH-XY 99E", "M-A 1", "GAP-ZZ 9999H"]
             .iter().map(|s| s.to_string()).collect();
         let p = layout::verteilen(&e, 5, &kz);
-        pdf::speichern(&layout::druck(&e, &p), std::path::Path::new("/tmp/druck.pdf")).unwrap();
-        pdf::speichern(&layout::testdruck(&e), std::path::Path::new("/tmp/test.pdf")).unwrap();
+        pdf::speichern(&layout::druck(&e, &p), &std::env::temp_dir().join("druck.pdf")).unwrap();
+        pdf::speichern(&layout::testdruck(&e), &std::env::temp_dir().join("test.pdf")).unwrap();
 
         let mut r = Einstellungen::default();
         r.modus = Modus::Rolle;
         let p = layout::verteilen(&r, 1, &kz);
         assert!(p.iter().enumerate().all(|(i, p)| p.bogen == i as u32 + 1 && p.position == 1));
-        pdf::speichern(&layout::druck(&r, &p), std::path::Path::new("/tmp/rolle.pdf")).unwrap();
+        pdf::speichern(&layout::druck(&r, &p), &std::env::temp_dir().join("rolle.pdf")).unwrap();
 
         let mut s = Einstellungen::default();
         s.modus = Modus::Einzeln;
         let p = layout::verteilen(&s, 1, &kz[..1]);
-        pdf::speichern(&layout::druck(&s, &p), std::path::Path::new("/tmp/einzel.pdf")).unwrap();
-        pdf::speichern(&layout::testdruck(&s), std::path::Path::new("/tmp/schablone.pdf")).unwrap();
+        pdf::speichern(&layout::druck(&s, &p), &std::env::temp_dir().join("einzel.pdf")).unwrap();
+        pdf::speichern(&layout::testdruck(&s), &std::env::temp_dir().join("schablone.pdf")).unwrap();
     }
 }
