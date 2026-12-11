@@ -118,11 +118,11 @@ RUSTFLAGS="--cfg gdi_check" cargo check
 
 ## Release erstellen
 
-1. Die Version in `Cargo.toml` erhöhen, zum Beispiel auf `0.0.3`, und auf `main` pushen.
+1. Die Version in `Cargo.toml` erhöhen, zum Beispiel auf `0.0.4`, und auf `main` pushen.
 2. Auf GitHub unter **Actions → „Release“ → „Run workflow“** klicken und das Feld „Tag“ leer lassen.
-3. Der Workflow liest die Version aus `Cargo.toml` und legt den Tag `v0.0.3` auf dem aktuellen `main` an. Danach baut er Windows, Linux und macOS (Apple Silicon und Intel) und veröffentlicht das Release mit allen Dateien.
+3. Der Workflow liest die Version aus `Cargo.toml` und legt den Tag `v0.0.4` auf dem aktuellen `main` an. Danach baut er Windows, Linux und macOS (Apple Silicon und Intel) und veröffentlicht das Release mit allen Dateien.
 
-Ein Release lässt sich auch anders anlegen: über einen gepushten Tag (`v0.0.3` oder `0.0.3`) oder als Release direkt auf GitHub. In beiden Fällen baut der Workflow die Dateien automatisch. Passt der Tag nicht zur Version in `Cargo.toml`, bricht er ab.
+Ein Release lässt sich auch anders anlegen: über einen gepushten Tag (`v0.0.4` oder `0.0.4`) oder als Release direkt auf GitHub. In beiden Fällen baut der Workflow die Dateien automatisch. Passt der Tag nicht zur Version in `Cargo.toml`, bricht er ab.
 
 Fehlen die Dateien an einem bestehenden Release, startet man „Run workflow“ mit dem Tag dieses Releases. Dann wird nachgebaut.
 
@@ -135,11 +135,25 @@ Die Dateinamen im Release müssen mit `src/update.rs` übereinstimmen, denn die 
    - Spalten und Reihen
    - Mitte der ersten Plakette (oben links), gemessen von der linken bzw. oberen Papierkante
    - Abstand von Mitte zu Mitte, waagerecht und senkrecht
-   - Lage und Größe des Kennzeichenfelds relativ zur Plakettenmitte
+   - Lage des Kennzeichenfelds relativ zur Plakettenmitte (nur falls nötig, siehe unten)
 3. Den Drucker auswählen und den **Testdruck auf Normalpapier** drucken. Nur wenn Sie stattdessen über „Als PDF“ drucken: im Druckdialog **„Tatsächliche Größe“ / 100 %** wählen.
 4. Den Testdruck auf einen Plakettenbogen legen und gegen das Licht halten. Weicht er ab, den Versatz unter *Kalibrierung Drucker* eintragen und erneut testen.
 
-Die Standardwerte sind nur geschätzt (2 × 3 Plaketten, Ø 80 mm) und müssen an Ihren Bogen angepasst werden. Plakette und Kennzeichenfeld haben feste Vorgaben: Die **35. BImSchV, Anhang 1** schreibt 80 mm Durchmesser und ein Schriftfeld von 60 × 20 mm vor. Diese Werte sind voreingestellt und gelten für alle Modi. Wo genau das Feld liegt, nennt die Verordnung nicht in Zahlen. Voreingestellt sind 11,5 mm unter der Plakettenmitte, am Plakettenmuster gemessen. Wie die Plaketten auf dem Bogen angeordnet sind, ist dagegen Sache des Herstellers und muss ausgemessen werden.
+## Standardwerte
+
+Die Plakette selbst ist in der **35. BImSchV, Anhang 1 (Plakettenmuster)** festgelegt. Diese Maße sind im Programm voreingestellt und gelten für alle Modi:
+
+| Wert | Standard | Herkunft |
+|---|---|---|
+| Plakettendurchmesser | 80 mm | 35. BImSchV, Anhang 1 |
+| Schriftfeld (Kennzeichenfeld) | 60 × 20 mm | 35. BImSchV, Anhang 1 |
+| Feldmitte unter der Plakettenmitte | 11,5 mm | am Plakettenmuster gemessen; die Verordnung zeigt die Lage nur als Zeichnung |
+| Spalten × Reihen auf dem A4-Bogen | 2 × 3 | Schätzung, unbedingt ausmessen |
+| Lage der Plaketten auf dem Bogen | erste Mitte 57,5 / 58,5 mm, Raster 95 × 90 mm | Schätzung, unbedingt ausmessen |
+| Etikett auf der Rolle | 90 × 90 mm, Plakette mittig | Schätzung, an die Rolle anpassen |
+| Einzelplakette auf dem Trägerblatt | Mitte 105 / 70 mm | frei gewählt, passt zur gedruckten Schablone |
+
+Wie die Plaketten auf Bogen oder Rolle angeordnet sind, legt der jeweilige Hersteller fest. Diese Werte müssen Sie deshalb einmal ausmessen. Mit dem Knopf **„Standardwerte“** unter „Layout & Kalibrierung“ lassen sich alle Maße jederzeit auf diese Werte zurücksetzen. Ein bereits gespeicherter Modus und die nächste freie Position bleiben dabei erhalten.
 
 ## Dateien
 
@@ -161,6 +175,12 @@ PDFs werden im Temp-Ordner des Systems abgelegt.
 ## Hinweis zum Protokoll
 
 Ein Eintrag wird geschrieben, sobald der Druckauftrag an den Drucker übergeben bzw. das PDF erzeugt ist. Das Programm kann nicht feststellen, ob der Druck tatsächlich erfolgreich war. Ging ein Druck schief, setzen Sie die Startposition einfach zurück.
+
+## Versionen
+
+- **0.0.3**: Standardwerte für Plakette und Schriftfeld nach 35. BImSchV (Ø 80 mm, Schriftfeld 60 × 20 mm)
+- **0.0.2**: Menü „Info“ mit Hilfe und „Über“, Deutsch und Englisch, Updates über Systemzertifikate und Proxy
+- **0.0.1**: erste Version mit A4-Bogen, Einzelplakette, Etikettenrolle, Direktdruck, Protokoll und Update-Funktion
 
 ## Lizenz
 

@@ -1,6 +1,6 @@
 [package]
 name = "umweltplakettendrucker"
-version = "0.0.2"
+version = "0.0.3"
 edition = "2021"
 description = "Druckt Kennzeichen auf Blanko-Umweltplaketten (A4-Bogen, Einzelplakette, Etikettenrolle)"
 license = "MIT"

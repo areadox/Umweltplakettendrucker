@@ -734,8 +734,10 @@ impl App {
                          Label roll: one label per plate. Set the same label size in the printer driver.",
                     ));
                     abschnitt(ui, t("Kalibrierung", "Calibration"), t(
-                        "Testdruck auf Normalpapier machen, auf einen Plakettenbogen legen und gegen das Licht halten. Die Abweichung in mm als Versatz eintragen und erneut testen. Jeder Modus hat einen eigenen Versatz.",
-                        "Make a test print on plain paper, put it on a badge sheet and hold it against the light. Enter the deviation in mm as offset and test again. Each mode has its own offset.",
+                        "Plakette (Ø 80 mm) und Schriftfeld (60 × 20 mm) sind nach 35. BImSchV voreingestellt. Ausmessen müssen Sie nur die Anordnung auf Ihrem Bogen bzw. Ihrer Rolle.\n\
+                         Testdruck auf Normalpapier machen, auf einen Plakettenbogen legen und gegen das Licht halten. Die Abweichung in mm als Versatz eintragen und erneut testen. Jeder Modus hat einen eigenen Versatz.",
+                        "Badge (Ø 80 mm) and plate field (60 × 20 mm) are preset according to the German regulation 35. BImSchV. You only need to measure the layout of your sheet or roll.\n\
+                         Make a test print on plain paper, put it on a badge sheet and hold it against the light. Enter the deviation in mm as offset and test again. Each mode has its own offset.",
                     ));
                     abschnitt(ui, t("Angebrochene Bögen", "Partly used sheets"), t(
                         "Bogen immer gleich herum einlegen, am besten über den manuellen Einzug. Hochstehende Ränder glatt streichen – lose Plaketten können sich im Laserdrucker lösen. Werden Plaketten abgetrennt, den Modus „Einzelplakette“ verwenden.",
