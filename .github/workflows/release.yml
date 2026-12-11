@@ -1,9 +1,13 @@
 name: Release
 
-# Ein Release entsteht, wenn ein Tag wie 0.0.2 oder v0.0.2 gepusht oder auf
-# GitHub ein Release veröffentlicht wird. Über „Run workflow“ (Tag angeben)
-# lassen sich die Dateien für ein bestehendes Release nachträglich bauen.
-# Die Version im Tag muss mit der Version in Cargo.toml übereinstimmen.
+# Ein Release lässt sich auf drei Arten starten:
+#  1. Actions → „Release“ → „Run workflow“ (Feld „Tag“ leer lassen):
+#     liest die Version aus Cargo.toml, legt den Tag v<Version> auf dem
+#     aktuellen main an, baut alle Systeme und veröffentlicht das Release.
+#  2. Tag wie v0.0.2 oder 0.0.2 pushen.
+#  3. Release auf GitHub veröffentlichen.
+# Mit einem Tag im Feld lassen sich fehlende Dateien eines bestehenden
+# Releases nachträglich bauen. Tag und Cargo.toml-Version müssen übereinstimmen.
 on:
   push:
     tags: ["v*", "[0-9]*"]
@@ -12,14 +16,12 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Tag des Releases, z. B. 0.0.2"
-        required: true
+        description: "Tag (leer = v + Version aus Cargo.toml, wird bei Bedarf angelegt)"
+        required: false
+        default: ""
 
 permissions:
   contents: write
-
-env:
-  TAG: ${{ inputs.tag || github.event.release.tag_name || github.ref_name }}
 
 # Beim Veröffentlichen über GitHub können Tag- und Release-Ereignis zugleich
 # auslösen – dann läuft nur der neueste Durchlauf zu Ende.
@@ -28,7 +30,45 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  vorbereiten:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ inputs.tag || github.event.release.tag_name || github.ref }}
+
+      - name: Tag bestimmen und prüfen
+        id: tag
+        shell: bash
+        env:
+          EINGABE: ${{ inputs.tag || github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name) || '' }}
+        run: |
+          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
+          tag="${EINGABE:-v$version}"
+          if [ "${tag#v}" != "$version" ]; then
+            echo "::error::Tag $tag passt nicht zu Cargo.toml-Version $version"
+            exit 1
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Release-Tag: $tag"
+
+      - name: Tag anlegen (falls noch nicht vorhanden)
+        shell: bash
+        env:
+          TAG: ${{ steps.tag.outputs.tag }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null; then
+            echo "Tag $TAG existiert bereits."
+          else
+            git tag "$TAG"
+            git push origin "refs/tags/$TAG"
+            echo "Tag $TAG auf $(git rev-parse --short HEAD) angelegt."
+          fi
+
   build:
+    needs: vorbereiten
     strategy:
       fail-fast: false
       matrix:
@@ -53,16 +93,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
         with:
-          ref: ${{ env.TAG }}
-
-      - name: Tag und Cargo-Version vergleichen
-        shell: bash
-        run: |
-          version=$(grep -m1 '^version' Cargo.toml | cut -d'"' -f2)
-          if [ "${TAG#v}" != "$version" ]; then
-            echo "Tag $TAG passt nicht zu Cargo.toml-Version $version" >&2
-            exit 1
-          fi
+          ref: ${{ needs.vorbereiten.outputs.tag }}
 
       - uses: dtolnay/rust-toolchain@stable
         with:
@@ -88,7 +119,7 @@ jobs:
           path: ${{ matrix.datei }}
 
   release:
-    needs: build
+    needs: [vorbereiten, build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/download-artifact@v4
@@ -97,7 +128,7 @@ jobs:
           merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ env.TAG }}
-          name: Umweltplakettendrucker ${{ env.TAG }}
+          tag_name: ${{ needs.vorbereiten.outputs.tag }}
+          name: Umweltplakettendrucker ${{ needs.vorbereiten.outputs.tag }}
           generate_release_notes: true
           files: dateien/*

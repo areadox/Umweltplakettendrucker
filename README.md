@@ -118,18 +118,13 @@ RUSTFLAGS="--cfg gdi_check" cargo check
 
 ## Release erstellen
 
-1. Die Version in `Cargo.toml` erhöhen, zum Beispiel auf `0.0.2`, und committen.
-2. Das Release auf eine von zwei Arten anlegen:
-   - **Auf GitHub:** Releases → „Draft a new release“ → neuen Tag `0.0.2` auf `main` → „Publish release“.
-   - **Per Git:**
-     ```
-     git tag 0.0.2
-     git push origin 0.0.2
-     ```
-   Ein Tag mit „v“ davor, also `v0.0.2`, funktioniert ebenfalls.
-3. GitHub Actions baut daraufhin Windows, Linux und macOS (Apple Silicon und Intel) und hängt die Dateien an das Release. Passt der Tag nicht zur Version in `Cargo.toml`, bricht der Build ab.
+1. Die Version in `Cargo.toml` erhöhen, zum Beispiel auf `0.0.3`, und auf `main` pushen.
+2. Auf GitHub unter **Actions → „Release“ → „Run workflow“** klicken und das Feld „Tag“ leer lassen.
+3. Der Workflow liest die Version aus `Cargo.toml` und legt den Tag `v0.0.3` auf dem aktuellen `main` an. Danach baut er Windows, Linux und macOS (Apple Silicon und Intel) und veröffentlicht das Release mit allen Dateien.
 
-Fehlen die Dateien an einem Release, kann man den Build nachträglich starten: Actions → „Release“ → „Run workflow“ und dort den Tag angeben.
+Ein Release lässt sich auch anders anlegen: über einen gepushten Tag (`v0.0.3` oder `0.0.3`) oder als Release direkt auf GitHub. In beiden Fällen baut der Workflow die Dateien automatisch. Passt der Tag nicht zur Version in `Cargo.toml`, bricht er ab.
+
+Fehlen die Dateien an einem bestehenden Release, startet man „Run workflow“ mit dem Tag dieses Releases. Dann wird nachgebaut.
 
 Die Dateinamen im Release müssen mit `src/update.rs` übereinstimmen, denn die Update-Funktion sucht genau nach diesen Namen.
 
