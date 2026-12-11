@@ -1,1 +1,161 @@
 # Umweltplakettendrucker
+
+Kleines Desktop-Programm (Rust/egui) für Windows, Linux und macOS, das **Kennzeichen auf Blanko-Umweltplaketten** druckt. Es gibt drei Modi:
+
+- **A4-Bogen** mit mehreren Plaketten für Laser- oder Tintendrucker (eine PDF-Seite = ein Bogen)
+- **Einzelplakette**: eine bereits abgetrennte Plakette auf einem A4-Trägerblatt bzw. einer Schablone (eine PDF-Seite = eine Plakette)
+- **Etikettenrolle** für Etikettendrucker (eine PDF-Seite = ein Etikett)
+
+Unter Windows wird **direkt aus dem Programm** auf den ausgewählten Drucker gedruckt. Wahlweise, und unter Linux und macOS immer, entsteht ein PDF in Originalgröße.
+
+> Gedruckt wird nur das Kennzeichen, und zwar auf echte, offizielle Blanko-Plaketten. Die Plakette selbst erzeugt das Programm nicht.
+
+## Download
+
+Die fertigen Programmdateien liegen unter **[Releases](https://github.com/areadox/Umweltplakettendrucker/releases/latest)**:
+
+| System | Datei |
+|---|---|
+| Windows (64 Bit) | `umweltplakettendrucker-windows-x86_64.exe` |
+| Linux (64 Bit) | `umweltplakettendrucker-linux-x86_64` |
+| macOS (Apple Silicon) | `umweltplakettendrucker-macos-aarch64` |
+| macOS (Intel) | `umweltplakettendrucker-macos-x86_64` |
+
+Eine Installation ist nicht nötig: Datei herunterladen und starten.
+
+- **Linux:** Vorher ausführbar machen mit `chmod +x umweltplakettendrucker-linux-x86_64`.
+- **macOS:** Die Datei ist nicht von Apple signiert. Sie muss ausführbar gemacht werden (`chmod +x …`). Beim ersten Start einmal per Rechtsklick → „Öffnen“ starten oder die Quarantäne entfernen: `xattr -d com.apple.quarantine umweltplakettendrucker-macos-*`.
+- **Windows:** SmartScreen kann beim ersten Start warnen, weil die Datei nicht signiert ist. Mit „Weitere Informationen“ → „Trotzdem ausführen“ geht es weiter.
+
+## Updates
+
+Beim Start fragt das Programm im Hintergrund nach, ob es auf GitHub eine neuere Version gibt. Wenn ja, erscheint oben eine grüne Leiste:
+
+1. **„Jetzt aktualisieren“** lädt die passende Datei für Ihr System herunter und ersetzt das Programm.
+2. **„Jetzt neu starten“** startet die neue Version.
+
+Einstellungen, Kalibrierung und Protokoll bleiben dabei erhalten. Oben rechts stehen die installierte Version und ein ⟳-Knopf, mit dem Sie jederzeit selbst nach Updates suchen können. Ohne Internet passiert nichts weiter, das Programm lässt sich normal benutzen.
+
+## Funktionen
+
+- **Direktdruck** (Windows) über die Windows-Druckschnittstelle (GDI), ohne Umweg über einen PDF-Viewer. Der Drucker wird im Programm ausgewählt und je Modus gespeichert: Bogen und Einzelplakette teilen sich einen Drucker, die Rolle hat einen eigenen.
+- Das Programm übergibt dem Treiber die Papiergröße, also A4 bzw. die Etikettgröße. Es rechnet in echten Millimetern und berücksichtigt dabei den nicht bedruckbaren Rand des Druckers, eine Skalierung findet nicht statt.
+- „Als PDF“ steht weiterhin als Alternative zur Verfügung, zum Beispiel zum Archivieren oder zum Prüfen.
+
+- Kennzeichen eingeben (Enter = hinzufügen), Plakettenfarbe 4/3/2 und eine optionale Bemerkung angeben
+- Warteschlange mit beliebig vielen Kennzeichen; reicht der Bogen nicht, geht es auf dem nächsten Bogen weiter
+- **Startposition**: angebrochene Bögen weiterverwenden. Die nächste freie Position merkt sich das Programm automatisch, sie lässt sich auch per Klick in der Bogenvorschau setzen
+- Die Schriftgröße passt sich automatisch an, sodass auch lange Kennzeichen ins Feld passen
+- **Bogen-Layout** frei einstellbar (Spalten, Reihen, Abstände, Kennzeichenfeld)
+- **Kalibrierung**: Druckerversatz in mm plus Testdruck auf Normalpapier
+- **Druckprotokoll** `druckprotokoll.csv` (Datum, Uhrzeit, Kennzeichen, Plakette, Bogen, Position, Bemerkung), öffnet direkt in Excel
+- Hinweis bei ungewöhnlichem Kennzeichenformat
+- Update-Funktion über GitHub-Releases
+
+## Einzelplakette (abgetrennte Plakette)
+
+Gedacht für Bögen, von denen die Plaketten einzeln abgetrennt werden. So ein Bogen ist danach nicht mehr vollständig und lässt sich nicht mehr sauber einziehen.
+
+1. Oben **„Druck auf: Einzelplakette“** wählen.
+2. Unter **Layout & Kalibrierung** auf **„Schablone / Trägerblatt drucken“** klicken und auf normalem Papier oder etwas dickerem Papier (z. B. 120 g) ausdrucken. Das Blatt zeigt den Plakettenkreis, das Kennzeichenfeld, Eckmarken und einen Pfeil für die Einzugsrichtung. Dieses Trägerblatt können Sie immer wieder verwenden.
+3. Die Plakette **samt Trägerpapier** genau auf den Kreis legen. Am Rand mit zwei Streifen ablösbarem Klebeband fixieren, zum Beispiel Malerkrepp oder Post-it-Klebeband. Nicht über das Kennzeichenfeld kleben.
+4. Das Trägerblatt mit dem Pfeil voran in den **manuellen Einzug bzw. Mehrzweckschacht** legen und mit 100 % drucken.
+5. Beim ersten Mal ein Musterkennzeichen drucken und die Abweichung unter *Kalibrierung* als Versatz eintragen. Der Versatz gilt nur für diesen Modus.
+
+Bei mehreren Kennzeichen wird pro Plakette eine Seite gedruckt. Legen Sie die Plaketten nacheinander auf.
+
+Tintenstrahldrucker sind hier unkritischer. Beim Laserdrucker wird die Plakette in der Fixiereinheit heiß. Probieren Sie es erst mit einer einzelnen Plakette aus. Sie sollte sich nicht wellen, und das Klebeband sollte halten.
+
+## Etikettenrolle (Etikettendrucker)
+
+1. Oben **„Druck auf: Etikettenrolle“** wählen.
+2. Unter **Layout & Kalibrierung** die Etikettgröße eintragen. Gemeint ist das ganze Etikett auf der Rolle, nicht nur die Plakette. Dazu kommt die Lage der Plakettenmitte darauf.
+3. Im **Windows-Druckertreiber** des Etikettendruckers dieselbe Etikettgröße einstellen. Bei Zebra, Brother und ähnlichen Geräten heißt das meist „Papierformat“ oder „Etikettenvorrat“. Außerdem dort die Etikettenerkennung (Lücke bzw. Schwarzmarke) passend zur Rolle einstellen.
+4. Einen Testdruck auf ein leeres Etikett machen und den Versatz eintragen. Der Etikettendrucker hat einen eigenen Versatz, getrennt vom Bogen-Drucker.
+5. Beim Drucken pro Kennzeichen genau ein Etikett. Es gibt keine Startposition.
+
+Bei Thermotransferdruckern ein Farbband verwenden, das zum Plakettenmaterial passt (meist Harz oder Wachs/Harz). So ist der Druck wisch- und wetterfest.
+
+Die Einstellungen für Bogen und Rolle werden getrennt gespeichert. Beim Wechsel des Modus geht also nichts verloren, auch nicht die nächste freie Bogenposition.
+
+## Angebrochene Bögen
+
+Dieser Abschnitt gilt nur für Bögen, bei denen die abgezogenen Plaketten das Trägerblatt **nicht** zerteilen. Werden die Plaketten abgetrennt, nehmen Sie den Modus **Einzelplakette**.
+
+Der Bogen geht immer **ganz** durch den Drucker. Das Programm druckt nur auf die freien Positionen, die belegten bleiben im PDF leer.
+
+- Den Bogen immer **gleich herum** einlegen wie beim ersten Druck. Welche Kante zuerst eingezogen wird und welche Seite oben liegt, hängt vom Drucker ab. Am besten markieren Sie eine Ecke mit einem Pfeil.
+- Am besten den **manuellen Einzug bzw. Mehrzweckschacht** verwenden. Dort ist der Papierweg gerade, und im Treiber lässt sich als Papiersorte „Etiketten“ einstellen.
+- An Stellen, wo Plaketten schon abgezogen sind, können die Ränder der restlichen Plaketten hochstehen. Bei Laserdruckern kann so ein Bogen in der Fixiereinheit hängen bleiben. Ränder deshalb vorher glatt streichen. Bögen mit hochstehenden oder losen Plaketten nicht mehr durchschicken.
+
+## Selbst bauen
+
+```
+cargo build --release
+```
+
+Die fertige Datei liegt dann unter `target/release/umweltplakettendrucker` (unter Windows mit `.exe`). Die Schrift ist eingebettet, weiter wird nichts benötigt.
+
+Unter Linux braucht man zum Bauen die üblichen Entwicklerpakete für egui, zum Beispiel unter Debian/Ubuntu:
+
+```
+sudo apt install libxkbcommon-dev libgl1-mesa-dev libxcursor-dev libxrandr-dev libxi-dev libwayland-dev
+```
+
+Den Windows-Druckcode kann man auch unter Linux oder macOS auf Typfehler prüfen:
+
+```
+RUSTFLAGS="--cfg gdi_check" cargo check
+```
+
+## Release erstellen
+
+1. Die Version in `Cargo.toml` erhöhen, zum Beispiel auf `0.0.2`, und committen.
+2. Einen Tag mit derselben Version setzen und pushen:
+   ```
+   git tag v0.0.2
+   git push origin v0.0.2
+   ```
+3. GitHub Actions baut daraufhin Windows, Linux und macOS (Apple Silicon und Intel) und legt das Release mit allen Dateien an. Passt der Tag nicht zur Version in `Cargo.toml`, bricht der Build ab.
+
+Die Dateinamen im Release müssen mit `src/update.rs` übereinstimmen, denn die Update-Funktion sucht genau nach diesen Namen.
+
+## Einrichtung A4-Bogen (einmalig)
+
+1. Reiter **Layout & Kalibrierung** öffnen. Der Bogen-Modus ist aktiv.
+2. Am echten Bogen mit dem Lineal ausmessen und eintragen:
+   - Spalten und Reihen
+   - Mitte der ersten Plakette (oben links), gemessen von der linken bzw. oberen Papierkante
+   - Abstand von Mitte zu Mitte, waagerecht und senkrecht
+   - Lage und Größe des Kennzeichenfelds relativ zur Plakettenmitte
+3. Den Drucker auswählen und den **Testdruck auf Normalpapier** drucken. Nur wenn Sie stattdessen über „Als PDF“ drucken: im Druckdialog **„Tatsächliche Größe“ / 100 %** wählen.
+4. Den Testdruck auf einen Plakettenbogen legen und gegen das Licht halten. Weicht er ab, den Versatz unter *Kalibrierung Drucker* eintragen und erneut testen.
+
+Die Standardwerte sind nur geschätzt (2 × 3 Plaketten, Ø 80 mm) und müssen an Ihren Bogen angepasst werden. Das Kennzeichenfeld ist voreingestellt mit 57 × 18 mm, die Feldmitte liegt 11,5 mm unter der Plakettenmitte. Diese Werte stammen aus dem Foto einer Plakette und gelten für alle Modi.
+
+## Dateien
+
+| Datei | Inhalt |
+|---|---|
+| `plakettendruck.json` | Modus, Drucker, Layout (Bogen, Einzelplakette, Rolle), Kalibrierung je Modus, nächste freie Position |
+| `druckprotokoll.csv` | Druckprotokoll |
+
+Wo die Dateien liegen:
+
+| System | Ordner |
+|---|---|
+| Windows | neben der `.exe` (portabel) |
+| Linux | `~/.config/umweltplakettendrucker/` |
+| macOS | `~/Library/Application Support/Umweltplakettendrucker/` |
+
+PDFs werden im Temp-Ordner des Systems abgelegt.
+
+## Hinweis zum Protokoll
+
+Ein Eintrag wird geschrieben, sobald der Druckauftrag an den Drucker übergeben bzw. das PDF erzeugt ist. Das Programm kann nicht feststellen, ob der Druck tatsächlich erfolgreich war. Ging ein Druck schief, setzen Sie die Startposition einfach zurück.
+
+## Lizenz
+
+[MIT](LICENSE), © 2026 areadox.
+
+Die eingebettete Schrift DejaVu Sans Bold steht unter einer eigenen freien Lizenz, siehe `assets/DejaVu-LICENSE.txt`.
