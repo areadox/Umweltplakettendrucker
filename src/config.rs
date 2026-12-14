@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Default)]
 pub enum Modus {
-    /// A4-Bogen mit mehreren Plaketten (Laser/Tinte)
+    /// Plakettenbogen mit mehreren Plaketten (Laser/Tinte)
     #[default]
     Bogen,
     /// Rolle im Etikettendrucker – ein Etikett pro Kennzeichen
@@ -44,7 +44,7 @@ pub struct Einstellungen {
     pub einzel_kalib_x: f32,
     pub einzel_kalib_y: f32,
 
-    /// Papierformat in mm (A4 = 210 x 297)
+    /// Format des Plakettenbogens in mm
     pub papier_breite: f32,
     pub papier_hoehe: f32,
 
@@ -100,14 +100,16 @@ impl Default for Einstellungen {
             einzel_mitte_y: 70.0,
             einzel_kalib_x: 0.0,
             einzel_kalib_y: 0.0,
-            papier_breite: 210.0,
-            papier_hoehe: 297.0,
+            // Plakettenbogen: 2 x 3 Felder à 103 x 101,5 mm, Plakette mittig im Feld,
+            // Bogen ohne Rand (206 x 304,5 mm) – am echten Bogen gemessen.
+            papier_breite: 206.0,
+            papier_hoehe: 304.5,
             spalten: 2,
             reihen: 3,
-            erste_mitte_x: 57.5,
-            erste_mitte_y: 58.5,
-            raster_x: 95.0,
-            raster_y: 90.0,
+            erste_mitte_x: 51.5,
+            erste_mitte_y: 50.75,
+            raster_x: 103.0,
+            raster_y: 101.5,
             durchmesser: 80.0,
             feld_versatz_x: 0.0,
             feld_versatz_y: 11.5,
@@ -164,7 +166,9 @@ impl Einstellungen {
     /// Seitengröße in mm (Bogen: Papier, Rolle: Etikett)
     pub fn seite(&self) -> (f32, f32) {
         match self.modus {
-            Modus::Bogen | Modus::Einzeln => (self.papier_breite, self.papier_hoehe),
+            Modus::Bogen => (self.papier_breite, self.papier_hoehe),
+            // Trägerblatt für Einzelplaketten ist immer A4 – unabhängig vom Plakettenbogen
+            Modus::Einzeln => (210.0, 297.0),
             Modus::Rolle => (self.rolle_breite, self.rolle_hoehe),
         }
     }

@@ -1,5 +1,5 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
-//! Umweltplakettendrucker – druckt Kennzeichen auf Blanko-Umweltplaketten (A4-Bogen).
+//! Umweltplakettendrucker – druckt Kennzeichen auf Blanko-Umweltplaketten (Plakettenbogen, Einzelplakette, Etikettenrolle).
 
 mod config;
 mod layout;
@@ -716,20 +716,20 @@ impl App {
                         "It prints number plates onto genuine, official blank German emission badges (Umweltplaketten). It does not create the badge itself.",
                     ));
                     abschnitt(ui, t("Schnellstart", "Quick start"), t(
-                        "1. Oben wählen, worauf gedruckt wird: A4-Bogen, Einzelplakette oder Etikettenrolle.\n\
+                        "1. Oben wählen, worauf gedruckt wird: Plakettenbogen, Einzelplakette oder Etikettenrolle.\n\
                          2. Beim ersten Mal unter „Layout & Kalibrierung“ die Maße eintragen und einen Testdruck machen.\n\
                          3. Unter „Drucken“ das Kennzeichen eingeben, Plakette (4/3/2) wählen, Enter drücken.\n\
                          4. Drucker wählen und „Drucken“ klicken – oder „Als PDF“.",
-                        "1. At the top, choose what you print on: A4 sheet, single badge or label roll.\n\
+                        "1. At the top, choose what you print on: badge sheet, single badge or label roll.\n\
                          2. The first time, enter the measurements under “Layout & calibration” and make a test print.\n\
                          3. Under “Print”, type the plate, choose the badge (4/3/2) and press Enter.\n\
                          4. Choose the printer and click “Print” – or “As PDF”.",
                     ));
                     abschnitt(ui, t("Druckmodi", "Print modes"), t(
-                        "A4-Bogen: mehrere Plaketten auf einem Bogen. Das Programm merkt sich die nächste freie Position; in der Vorschau anklicken ändert sie.\n\
+                        "Plakettenbogen: mehrere Plaketten auf einem Bogen. Das Programm merkt sich die nächste freie Position; in der Vorschau anklicken ändert sie.\n\
                          Einzelplakette: für schon abgetrennte Plaketten. Schablone drucken, Plakette auflegen, am Rand mit ablösbarem Klebeband fixieren, über den manuellen Einzug drucken.\n\
                          Etikettenrolle: ein Etikett pro Kennzeichen. Im Druckertreiber dieselbe Etikettgröße einstellen.",
-                        "A4 sheet: several badges on one sheet. The program remembers the next free position; click in the preview to change it.\n\
+                        "Badge sheet: several badges on one sheet. The program remembers the next free position; click in the preview to change it.\n\
                          Single badge: for badges already cut off. Print the template, place the badge on it, fix it at the edge with removable tape, print via the manual feed.\n\
                          Label roll: one label per plate. Set the same label size in the printer driver.",
                     ));
@@ -786,8 +786,8 @@ impl App {
                     ui.label(format!("{} {}", t("Version", "Version"), update::VERSION));
                     ui.add_space(6.0);
                     ui.label(t(
-                        "Druckt Kennzeichen auf Blanko-Umweltplaketten –\nA4-Bogen, Einzelplakette und Etikettenrolle.",
-                        "Prints number plates onto blank emission badges –\nA4 sheet, single badge and label roll.",
+                        "Druckt Kennzeichen auf Blanko-Umweltplaketten –\nPlakettenbogen, Einzelplakette und Etikettenrolle.",
+                        "Prints number plates onto blank emission badges –\nbadge sheet, single badge and label roll.",
                     ));
                     ui.add_space(6.0);
                     ui.label("© 2026 areadox");
@@ -836,7 +836,7 @@ impl eframe::App for App {
                 ui.separator();
                 ui.label(t("Druck auf:", "Print on:"));
                 let vorher = self.e.modus;
-                ui.radio_value(&mut self.e.modus, Modus::Bogen, t("A4-Bogen", "A4 sheet"));
+                ui.radio_value(&mut self.e.modus, Modus::Bogen, t("Plakettenbogen", "Badge sheet"));
                 ui.radio_value(&mut self.e.modus, Modus::Einzeln, t("Einzelplakette", "Single badge"));
                 ui.radio_value(&mut self.e.modus, Modus::Rolle, t("Etikettenrolle", "Label roll"));
                 if self.e.modus != vorher {
@@ -917,6 +917,18 @@ mod tests {
         assert!(sieht_gueltig_aus("HH-AB 12H"));
         assert!(!sieht_gueltig_aus("1234"));
         assert_eq!(normalisieren("  b-ab   12 "), "B-AB 12");
+    }
+
+    #[test]
+    fn bogen_raster() {
+        let mut e = Einstellungen::default();
+        assert_eq!(e.seite(), (206.0, 304.5));
+        assert_eq!(e.mitte(1), (51.5, 50.75));
+        assert_eq!(e.mitte(6), (154.5, 253.75));
+        // Plakette (Ø 80) passt in jedes Feld 103 x 101,5
+        assert!(e.durchmesser <= 101.5);
+        e.modus = Modus::Einzeln;
+        assert_eq!(e.seite(), (210.0, 297.0));
     }
 
     #[test]

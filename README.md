@@ -2,7 +2,7 @@
 
 Kleines Desktop-Programm (Rust/egui) für Windows, Linux und macOS, das **Kennzeichen auf Blanko-Umweltplaketten** druckt. Es gibt drei Modi:
 
-- **A4-Bogen** mit mehreren Plaketten für Laser- oder Tintendrucker (eine PDF-Seite = ein Bogen)
+- **Plakettenbogen** mit mehreren Plaketten für Laser- oder Tintendrucker (eine PDF-Seite = ein Bogen)
 - **Einzelplakette**: eine bereits abgetrennte Plakette auf einem A4-Trägerblatt bzw. einer Schablone (eine PDF-Seite = eine Plakette)
 - **Etikettenrolle** für Etikettendrucker (eine PDF-Seite = ein Etikett)
 
@@ -41,7 +41,7 @@ Das Programm nutzt die Zertifikate und die Proxy-Einstellungen des Systems (`HTT
 ## Funktionen
 
 - **Direktdruck** (Windows) über die Windows-Druckschnittstelle (GDI), ohne Umweg über einen PDF-Viewer. Der Drucker wird im Programm ausgewählt und je Modus gespeichert: Bogen und Einzelplakette teilen sich einen Drucker, die Rolle hat einen eigenen.
-- Das Programm übergibt dem Treiber die Papiergröße, also A4 bzw. die Etikettgröße. Es rechnet in echten Millimetern und berücksichtigt dabei den nicht bedruckbaren Rand des Druckers, eine Skalierung findet nicht statt.
+- Das Programm übergibt dem Treiber die Papiergröße, also das Format des Plakettenbogens, A4 für das Trägerblatt bzw. die Etikettgröße. Es rechnet in echten Millimetern und berücksichtigt dabei den nicht bedruckbaren Rand des Druckers, eine Skalierung findet nicht statt.
 - „Als PDF“ steht weiterhin als Alternative zur Verfügung, zum Beispiel zum Archivieren oder zum Prüfen.
 
 - Kennzeichen eingeben (Enter = hinzufügen), Plakettenfarbe 4/3/2 und eine optionale Bemerkung angeben
@@ -128,7 +128,7 @@ Fehlen die Dateien an einem bestehenden Release, startet man „Run workflow“ 
 
 Die Dateinamen im Release müssen mit `src/update.rs` übereinstimmen, denn die Update-Funktion sucht genau nach diesen Namen.
 
-## Einrichtung A4-Bogen (einmalig)
+## Einrichtung Plakettenbogen (einmalig)
 
 1. Reiter **Layout & Kalibrierung** öffnen. Der Bogen-Modus ist aktiv.
 2. Am echten Bogen mit dem Lineal ausmessen und eintragen:
@@ -148,12 +148,17 @@ Die Plakette selbst ist in der **35. BImSchV, Anhang 1 (Plakettenmuster)** festg
 | Plakettendurchmesser | 80 mm | 35. BImSchV, Anhang 1 |
 | Schriftfeld (Kennzeichenfeld) | 60 × 20 mm | 35. BImSchV, Anhang 1 |
 | Feldmitte unter der Plakettenmitte | 11,5 mm | am Plakettenmuster gemessen; die Verordnung zeigt die Lage nur als Zeichnung |
-| Spalten × Reihen auf dem A4-Bogen | 2 × 3 | Schätzung, unbedingt ausmessen |
-| Lage der Plaketten auf dem Bogen | erste Mitte 57,5 / 58,5 mm, Raster 95 × 90 mm | Schätzung, unbedingt ausmessen |
+| Bogengröße | 206 × 304,5 mm (kein A4) | am Plakettenbogen gemessen: 2 × 3 Felder ohne Rand |
+| Felder auf dem Bogen | 2 Spalten × 3 Reihen, je 103 × 101,5 mm | am Plakettenbogen gemessen |
+| Lage der Plaketten | mittig im Feld: erste Mitte 51,5 / 50,75 mm, Raster 103 × 101,5 mm | daraus berechnet |
 | Etikett auf der Rolle | 90 × 90 mm, Plakette mittig | Schätzung, an die Rolle anpassen |
 | Einzelplakette auf dem Trägerblatt | Mitte 105 / 70 mm | frei gewählt, passt zur gedruckten Schablone |
 
-Wie die Plaketten auf Bogen oder Rolle angeordnet sind, legt der jeweilige Hersteller fest. Diese Werte müssen Sie deshalb einmal ausmessen. Mit dem Knopf **„Standardwerte“** unter „Layout & Kalibrierung“ lassen sich alle Maße jederzeit auf diese Werte zurücksetzen. Ein bereits gespeicherter Modus und die nächste freie Position bleiben dabei erhalten.
+Wie die Plaketten auf Bogen oder Rolle angeordnet sind, legt der jeweilige Hersteller fest. Die Bogenwerte stammen von einem gemessenen Bogen. Haben Ihre Bögen ein anderes Format oder einen Rand, tragen Sie die Werte unter „Layout & Kalibrierung“ ein.
+
+Der Bogen ist kein A4-Format. Im Direktdruck übergibt das Programm dem Druckertreiber deshalb die passende benutzerdefinierte Papiergröße. Am besten legen Sie den Bogen in den manuellen Einzug bzw. Mehrzweckschacht. Unterstützt der Treiber keine benutzerdefinierten Größen, legen Sie dort ein Papierformat mit 206 × 304,5 mm an.
+
+Mit dem Knopf **„Standardwerte“** unter „Layout & Kalibrierung“ lassen sich alle Maße jederzeit auf diese Werte zurücksetzen. Ein bereits gespeicherter Modus und die nächste freie Position bleiben dabei erhalten.
 
 ## Dateien
 
@@ -178,9 +183,10 @@ Ein Eintrag wird geschrieben, sobald der Druckauftrag an den Drucker übergeben 
 
 ## Versionen
 
+- **0.0.4**: Standardwerte für den Plakettenbogen: 2 × 3 Felder à 103 × 101,5 mm, Bogen 206 × 304,5 mm. Das Trägerblatt für Einzelplaketten ist jetzt fest A4, und in der Oberfläche heißt der Modus „Plakettenbogen“ statt „A4-Bogen“.
 - **0.0.3**: Standardwerte für Plakette und Schriftfeld nach 35. BImSchV (Ø 80 mm, Schriftfeld 60 × 20 mm)
 - **0.0.2**: Menü „Info“ mit Hilfe und „Über“, Deutsch und Englisch, Updates über Systemzertifikate und Proxy
-- **0.0.1**: erste Version mit A4-Bogen, Einzelplakette, Etikettenrolle, Direktdruck, Protokoll und Update-Funktion
+- **0.0.1**: erste Version mit Bogen, Einzelplakette, Etikettenrolle, Direktdruck, Protokoll und Update-Funktion
 
 ## Lizenz
 
