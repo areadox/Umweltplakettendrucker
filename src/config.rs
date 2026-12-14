@@ -29,6 +29,11 @@ pub struct Einstellungen {
     pub drucker_blatt: String,
     pub drucker_rolle: String,
 
+    /// Papiereinzug (Fachnummer, wie der Drucker sie meldet; 0 = Druckereinstellung).
+    /// Gehört zum jeweiligen Drucker, daher ebenfalls getrennt nach Blatt und Rolle.
+    pub einzug_blatt: u16,
+    pub einzug_rolle: u16,
+
     /// Rolle: Etikettgröße in mm, Plakettenmitte auf dem Etikett,
     /// eigener Druckerversatz (der Etikettendrucker ist ein anderes Gerät)
     pub rolle_breite: f32,
@@ -90,6 +95,8 @@ impl Default for Einstellungen {
             sprache: crate::sprache::Sprache::Auto,
             drucker_blatt: String::new(),
             drucker_rolle: String::new(),
+            einzug_blatt: 0,
+            einzug_rolle: 0,
             rolle_breite: 90.0,
             rolle_hoehe: 90.0,
             rolle_mitte_x: 45.0,
@@ -178,6 +185,14 @@ impl Einstellungen {
         match self.modus {
             Modus::Rolle => &mut self.drucker_rolle,
             _ => &mut self.drucker_blatt,
+        }
+    }
+
+    /// Gewählter Einzug des aktuellen Modus (0 = Druckereinstellung)
+    pub fn einzug_mut(&mut self) -> &mut u16 {
+        match self.modus {
+            Modus::Rolle => &mut self.einzug_rolle,
+            _ => &mut self.einzug_blatt,
         }
     }
 

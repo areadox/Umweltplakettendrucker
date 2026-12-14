@@ -41,6 +41,7 @@ Das Programm nutzt die Zertifikate und die Proxy-Einstellungen des Systems (`HTT
 ## Funktionen
 
 - **Direktdruck** (Windows) über die Windows-Druckschnittstelle (GDI), ohne Umweg über einen PDF-Viewer. Der Drucker wird im Programm ausgewählt und je Modus gespeichert: Bogen und Einzelplakette teilen sich einen Drucker, die Rolle hat einen eigenen.
+- **Einzug wählbar** (Windows): Unter der Druckerauswahl steht eine Liste mit den Fächern, die der Drucker selbst meldet, zum Beispiel „Manueller Einzug“, „Fach 1“ oder „Mehrzweckfach“. Die Wahl wird zusammen mit dem Drucker je Modus gespeichert. Mit „Druckereinstellung“ bleibt der Einzug so, wie er im Treiber eingestellt ist. Wechseln Sie den Drucker, springt der Einzug auf „Druckereinstellung“ zurück, weil die Fächer zu jedem Drucker anders heißen.
 - Das Programm übergibt dem Treiber die Papiergröße, also das Format des Plakettenbogens, A4 für das Trägerblatt bzw. die Etikettgröße. Es rechnet in echten Millimetern und berücksichtigt dabei den nicht bedruckbaren Rand des Druckers, eine Skalierung findet nicht statt.
 - „Als PDF“ steht weiterhin als Alternative zur Verfügung, zum Beispiel zum Archivieren oder zum Prüfen.
 
@@ -63,7 +64,7 @@ Gedacht für Bögen, von denen die Plaketten einzeln abgetrennt werden. So ein B
 1. Oben **„Druck auf: Einzelplakette“** wählen.
 2. Unter **Layout & Kalibrierung** auf **„Schablone / Trägerblatt drucken“** klicken und auf normalem Papier oder etwas dickerem Papier (z. B. 120 g) ausdrucken. Das Blatt zeigt den Plakettenkreis, das Kennzeichenfeld, Eckmarken und einen Pfeil für die Einzugsrichtung. Dieses Trägerblatt können Sie immer wieder verwenden.
 3. Die Plakette **samt Trägerpapier** genau auf den Kreis legen. Am Rand mit zwei Streifen ablösbarem Klebeband fixieren, zum Beispiel Malerkrepp oder Post-it-Klebeband. Nicht über das Kennzeichenfeld kleben.
-4. Das Trägerblatt mit dem Pfeil voran in den **manuellen Einzug bzw. Mehrzweckschacht** legen und mit 100 % drucken.
+4. Das Trägerblatt mit dem Pfeil voran in den **manuellen Einzug bzw. Mehrzweckschacht** legen. Unter „Einzug“ dasselbe Fach wählen und drucken.
 5. Beim ersten Mal ein Musterkennzeichen drucken und die Abweichung unter *Kalibrierung* als Versatz eintragen. Der Versatz gilt nur für diesen Modus.
 
 Bei mehreren Kennzeichen wird pro Plakette eine Seite gedruckt. Legen Sie die Plaketten nacheinander auf.
@@ -93,7 +94,7 @@ Dieser Abschnitt gilt nur für Bögen, bei denen die abgezogenen Plaketten das T
 Der Bogen geht immer **ganz** durch den Drucker. Das Programm druckt nur auf die freien Positionen, die belegten bleiben im PDF leer.
 
 - Den Bogen immer **gleich herum** einlegen wie beim ersten Druck. Welche Kante zuerst eingezogen wird und welche Seite oben liegt, hängt vom Drucker ab. Am besten markieren Sie eine Ecke mit einem Pfeil.
-- Am besten den **manuellen Einzug bzw. Mehrzweckschacht** verwenden. Dort ist der Papierweg gerade, und im Treiber lässt sich als Papiersorte „Etiketten“ einstellen.
+- Am besten den **manuellen Einzug bzw. Mehrzweckschacht** verwenden und ihn im Programm unter „Einzug“ auswählen. Dort ist der Papierweg gerade, und im Treiber lässt sich als Papiersorte „Etiketten“ einstellen.
 - An Stellen, wo Plaketten schon abgezogen sind, können die Ränder der restlichen Plaketten hochstehen. Bei Laserdruckern kann so ein Bogen in der Fixiereinheit hängen bleiben. Ränder deshalb vorher glatt streichen. Bögen mit hochstehenden oder losen Plaketten nicht mehr durchschicken.
 
 ## Selbst bauen
@@ -156,7 +157,7 @@ Der Durchmesser der Plakette ist in der **35. BImSchV, Anhang 1 (Plakettenmuster
 
 Wie die Plaketten auf Bogen oder Rolle angeordnet sind, legt der jeweilige Hersteller fest. Die Bogenwerte stammen von einem gemessenen Bogen. Haben Ihre Bögen ein anderes Format oder einen Rand, tragen Sie die Werte unter „Layout & Kalibrierung“ ein.
 
-Der Bogen ist kein A4-Format. Im Direktdruck übergibt das Programm dem Druckertreiber deshalb die passende benutzerdefinierte Papiergröße. Am besten legen Sie den Bogen in den manuellen Einzug bzw. Mehrzweckschacht. Unterstützt der Treiber keine benutzerdefinierten Größen, legen Sie dort ein Papierformat mit 206 × 304,5 mm an.
+Der Bogen ist kein A4-Format. Im Direktdruck übergibt das Programm dem Druckertreiber deshalb die passende benutzerdefinierte Papiergröße. Am besten legen Sie den Bogen in den manuellen Einzug bzw. Mehrzweckschacht und wählen dieses Fach im Programm unter „Einzug“. Unterstützt der Treiber keine benutzerdefinierten Größen, legen Sie dort ein Papierformat mit 206 × 304,5 mm an.
 
 Mit dem Knopf **„Standardwerte“** unter „Layout & Kalibrierung“ lassen sich alle Maße jederzeit auf diese Werte zurücksetzen. Ein bereits gespeicherter Modus und die nächste freie Position bleiben dabei erhalten.
 
@@ -183,6 +184,7 @@ Ein Eintrag wird geschrieben, sobald der Druckauftrag an den Drucker übergeben 
 
 ## Versionen
 
+- **0.0.6**: Papiereinzug wählbar (Windows): Liste mit den Fächern des Druckers, gespeichert je Modus.
 - **0.0.5**: Schriftfeld am echten Plakettenbogen nachgemessen: 56 × 18 mm, Mitte 15,25 mm unter der Plakettenmitte (vorher 60 × 20 mm, 11,5 mm). Noch unveränderte Schätzwerte früherer Versionen (A4-Raster 95 × 90 mm, altes Schriftfeld) werden beim Start automatisch durch die neuen Standardwerte ersetzt; selbst eingetragene Werte und der Druckerversatz bleiben.
 - **0.0.4**: Standardwerte für den Plakettenbogen: 2 × 3 Felder à 103 × 101,5 mm, Bogen 206 × 304,5 mm. Das Trägerblatt für Einzelplaketten ist jetzt fest A4, und in der Oberfläche heißt der Modus „Plakettenbogen“ statt „A4-Bogen“.
 - **0.0.3**: Standardwerte für Plakette und Schriftfeld nach 35. BImSchV (Ø 80 mm, Schriftfeld 60 × 20 mm)

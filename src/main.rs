@@ -21,7 +21,8 @@ mod gdi;
 mod gdi {
     pub fn drucker_liste() -> Vec<String> { Vec::new() }
     pub fn standarddrucker() -> Option<String> { None }
-    pub fn drucken(_: &crate::layout::Dokument, _: &str, _: &str) -> Result<(), String> {
+    pub fn einzuege(_: &str) -> Vec<(u16, String)> { Vec::new() }
+    pub fn drucken(_: &crate::layout::Dokument, _: &str, _: &str, _: Option<u16>) -> Result<(), String> {
         Err(crate::sprache::t("Direktdruck gibt es nur unter Windows.", "Direct printing is only available on Windows.").into())
     }
 }
@@ -80,6 +81,10 @@ struct App {
     ctx: egui::Context,
     hilfe_offen: bool,
     ueber_offen: bool,
+    /// Einzüge des gerade gewählten Druckers (Zwischenspeicher)
+    einzuege: Vec<(u16, String)>,
+    /// Für welchen Drucker `einzuege` geladen wurde
+    einzuege_fuer: Option<String>,
 }
 
 /// Großbuchstaben, Mehrfach-Leerzeichen entfernen.
@@ -145,6 +150,8 @@ impl App {
         let app = Self {
             hilfe_offen: false,
             ueber_offen: false,
+            einzuege: Vec::new(),
+            einzuege_fuer: None,
             update: Arc::new(Mutex::new(UpdateStatus::Aktuell)),
             ctx,
             e,
@@ -281,7 +288,11 @@ impl App {
     fn ausgeben(&mut self, d: &layout::Dokument, direkt: bool, name: &str) -> Result<String, String> {
         if direkt {
             let drucker = self.drucker_name().ok_or(t("Kein Drucker ausgewählt.", "No printer selected."))?;
-            gdi::drucken(d, &drucker, name)?;
+            let einzug = match *self.e.einzug_mut() {
+                0 => None,
+                nr => Some(nr),
+            };
+            gdi::drucken(d, &drucker, name, einzug)?;
             Ok(if en() { format!("sent to “{drucker}”") } else { format!("an „{drucker}“ gesendet") })
         } else {
             let ziel = Self::pdf_pfad(name);
@@ -386,13 +397,65 @@ impl App {
                     }
                 });
             if *aktuell != vorher {
+                // Fachnummern gelten nur für den jeweiligen Drucker
+                *self.e.einzug_mut() = 0;
                 let _ = self.e.speichern();
             }
             if ui.small_button("⟳").on_hover_text(t("Druckerliste neu laden", "Reload printer list")).clicked() {
                 self.drucker = gdi::drucker_liste();
                 self.standard = gdi::standarddrucker();
+                self.einzuege_fuer = None;
             }
         });
+        if cfg!(windows) {
+            self.einzugwahl(ui);
+        }
+    }
+
+    /// Auswahl des Papiereinzugs (Fach) für den gewählten Drucker
+    fn einzugwahl(&mut self, ui: &mut egui::Ui) {
+        // Fächer nur neu abfragen, wenn sich der Drucker geändert hat
+        let drucker = self.drucker_name();
+        if self.einzuege_fuer != drucker {
+            self.einzuege = drucker.as_deref().map(gdi::einzuege).unwrap_or_default();
+            self.einzuege_fuer = drucker;
+        }
+        let einzuege = self.einzuege.clone();
+        let standard = t("Druckereinstellung", "Printer setting");
+        ui.horizontal(|ui| {
+            ui.label(t("Einzug:", "Paper source:"));
+            let aktuell = self.e.einzug_mut();
+            let vorher = *aktuell;
+            let anzeige = match *aktuell {
+                0 => standard.to_string(),
+                nr => einzuege
+                    .iter()
+                    .find(|(n, _)| *n == nr)
+                    .map(|(_, name)| name.clone())
+                    .unwrap_or_else(|| format!("{} {nr}", t("Fach", "Tray"))),
+            };
+            egui::ComboBox::from_id_salt("einzug")
+                .selected_text(anzeige)
+                .width(280.0)
+                .show_ui(ui, |ui| {
+                    ui.selectable_value(aktuell, 0, standard);
+                    for (nr, name) in &einzuege {
+                        ui.selectable_value(aktuell, *nr, name);
+                    }
+                });
+            if *aktuell != vorher {
+                let _ = self.e.speichern();
+            }
+            if einzuege.is_empty() {
+                ui.weak(t("(Drucker meldet keine Fächer)", "(printer reports no trays)"));
+            }
+        });
+        if self.e.modus != Modus::Rolle && *self.e.einzug_mut() == 0 && !self.einzuege.is_empty() {
+            ui.weak(t(
+                "Tipp: Für Plakettenbögen und Trägerblätter den manuellen Einzug bzw. das Mehrzweckfach wählen.",
+                "Tip: for badge sheets and carrier sheets choose the manual feed or multi-purpose tray.",
+            ));
+        }
     }
 
     /// Bogenvorschau; Klick auf eine Plakette setzt die Startposition.
@@ -744,9 +807,9 @@ impl App {
                         "Always insert the sheet the same way round, preferably via the manual feed. Smooth down raised edges – loose badges can come off in a laser printer. If badges are cut off, use the “Single badge” mode.",
                     ));
                     abschnitt(ui, t("Drucker", "Printers"), t(
-                        "Unter Windows druckt das Programm direkt und in Originalgröße. Unter Linux und macOS gibt es nur „Als PDF“ – dort im Druckdialog „Tatsächliche Größe“ / 100 % wählen.\n\
+                        "Unter Windows druckt das Programm direkt und in Originalgröße. Unter „Einzug“ wählen Sie das Fach, z. B. den manuellen Einzug für Plakettenbögen. Unter Linux und macOS gibt es nur „Als PDF“ – dort im Druckdialog „Tatsächliche Größe“ / 100 % und das Fach wählen.\n\
                          Für Plakettenrollen braucht man einen Thermotransferdrucker mit Farbband. Thermodirektdrucker wie DYMO LabelWriter 550/5XL sind nicht geeignet.",
-                        "On Windows the program prints directly at actual size. On Linux and macOS only “As PDF” is available – choose “Actual size” / 100 % in the print dialog.\n\
+                        "On Windows the program prints directly at actual size. Under “Paper source” choose the tray, e.g. the manual feed for badge sheets. On Linux and macOS only “As PDF” is available – choose “Actual size” / 100 % and the tray in the print dialog.\n\
                          Badge rolls need a thermal transfer printer with ribbon. Direct thermal printers such as DYMO LabelWriter 550/5XL are not suitable.",
                     ));
                     abschnitt(ui, t("Protokoll und Einstellungen", "Log and settings"), t(

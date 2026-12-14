@@ -10,7 +10,9 @@ use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::POINT;
 use windows_sys::Win32::Graphics::Gdi::*;
 use windows_sys::Win32::Graphics::Printing::*;
-use windows_sys::Win32::Storage::Xps::{AbortDoc, EndDoc, EndPage, StartDocW, StartPage, DOCINFOW};
+use windows_sys::Win32::Storage::Xps::{
+    AbortDoc, DeviceCapabilitiesW, EndDoc, EndPage, StartDocW, StartPage, DC_BINNAMES, DC_BINS, DOCINFOW,
+};
 
 fn wide(s: &str) -> Vec<u16> {
     s.encode_utf16().chain(std::iter::once(0)).collect()
@@ -63,9 +65,71 @@ pub fn standarddrucker() -> Option<String> {
     }
 }
 
-/// DEVMODE des Druckers holen und Papiergröße setzen.
+/// Anschluss (Port) des Druckers, z. B. „USB001“ – für DeviceCapabilitiesW.
+unsafe fn drucker_port(drucker: &[u16]) -> Option<Vec<u16>> {
+    let mut h = null_mut();
+    if OpenPrinterW(drucker.as_ptr(), &mut h, null()) == 0 {
+        return None;
+    }
+    let mut noetig = 0u32;
+    GetPrinterW(h, 2, null_mut(), 0, &mut noetig);
+    let mut port = None;
+    if noetig > 0 {
+        let mut puffer = vec![0u64; (noetig as usize).div_ceil(8)];
+        if GetPrinterW(h, 2, puffer.as_mut_ptr() as *mut u8, noetig, &mut noetig) != 0 {
+            let info = &*(puffer.as_ptr() as *const PRINTER_INFO_2W);
+            port = Some(wide(&aus_wide(info.pPortName)));
+        }
+    }
+    ClosePrinter(h);
+    port
+}
+
+/// Papierfächer bzw. Einzüge, die der Drucker meldet: (Nummer, Name).
+/// Die Nummer wird beim Drucken als DEVMODE.dmDefaultSource gesetzt.
+pub fn einzuege(drucker: &str) -> Vec<(u16, String)> {
+    unsafe {
+        let name = wide(drucker);
+        let port = drucker_port(&name);
+        let port_ptr = port.as_ref().map_or(null(), |p| p.as_ptr());
+
+        let anzahl = DeviceCapabilitiesW(name.as_ptr(), port_ptr, DC_BINS, null_mut(), null());
+        if anzahl <= 0 {
+            return Vec::new();
+        }
+        let mut nummern = vec![0u16; anzahl as usize];
+        if DeviceCapabilitiesW(name.as_ptr(), port_ptr, DC_BINS, nummern.as_mut_ptr(), null()) <= 0 {
+            return Vec::new();
+        }
+
+        // Namen: je 24 UTF-16-Zeichen, nicht zwingend nullterminiert
+        let anzahl_namen = DeviceCapabilitiesW(name.as_ptr(), port_ptr, DC_BINNAMES, null_mut(), null()).max(0) as usize;
+        let mut namen = vec![0u16; anzahl_namen * 24];
+        if anzahl_namen > 0 {
+            DeviceCapabilitiesW(name.as_ptr(), port_ptr, DC_BINNAMES, namen.as_mut_ptr(), null());
+        }
+
+        nummern
+            .iter()
+            .enumerate()
+            .map(|(i, &nr)| {
+                let text = if i < anzahl_namen {
+                    let stueck = &namen[i * 24..i * 24 + 24];
+                    let len = stueck.iter().position(|&c| c == 0).unwrap_or(24);
+                    String::from_utf16_lossy(&stueck[..len]).trim().to_string()
+                } else {
+                    String::new()
+                };
+                let text = if text.is_empty() { format!("{} {nr}", t("Fach", "Tray")) } else { text };
+                (nr, text)
+            })
+            .collect()
+    }
+}
+
+/// DEVMODE des Druckers holen, Papiergröße und optional den Einzug setzen.
 /// Rückgabe als u64-Puffer (DEVMODE hat treiberspezifische Zusatzdaten).
-unsafe fn devmode(drucker: &[u16], breite_mm: f32, hoehe_mm: f32) -> Result<Vec<u64>, String> {
+unsafe fn devmode(drucker: &[u16], breite_mm: f32, hoehe_mm: f32, einzug: Option<u16>) -> Result<Vec<u64>, String> {
     let mut h = null_mut();
     if OpenPrinterW(drucker.as_ptr(), &mut h, null()) == 0 {
         return Err(t("Drucker konnte nicht geöffnet werden.", "Could not open the printer.").into());
@@ -95,6 +159,11 @@ unsafe fn devmode(drucker: &[u16], breite_mm: f32, hoehe_mm: f32) -> Result<Vec<
         p.dmPaperLength = (hoehe_mm * 10.0).round() as i16;
         (*dm).dmFields |= DM_ORIENTATION | DM_PAPERSIZE | DM_PAPERWIDTH | DM_PAPERLENGTH;
     }
+    if let Some(nr) = einzug {
+        // Papierquelle (Fach/Einzug) wie vom Drucker gemeldet
+        p.dmDefaultSource = nr as i16;
+        (*dm).dmFields |= DM_DEFAULTSOURCE;
+    }
     // vom Treiber prüfen/übernehmen lassen
     DocumentPropertiesW(null_mut(), h, drucker.as_ptr(), dm, dm, DM_IN_BUFFER | DM_OUT_BUFFER);
     ClosePrinter(h);
@@ -102,10 +171,11 @@ unsafe fn devmode(drucker: &[u16], breite_mm: f32, hoehe_mm: f32) -> Result<Vec<
 }
 
 /// Druckt das Dokument direkt auf `drucker`.
-pub fn drucken(d: &Dokument, drucker: &str, titel: &str) -> Result<(), String> {
+/// `einzug`: Fachnummer aus [`einzuege`], `None` = Druckereinstellung.
+pub fn drucken(d: &Dokument, drucker: &str, titel: &str, einzug: Option<u16>) -> Result<(), String> {
     unsafe {
         let name = wide(drucker);
-        let dm = devmode(&name, d.breite, d.hoehe)?;
+        let dm = devmode(&name, d.breite, d.hoehe, einzug)?;
         let hdc = CreateDCW(wide("WINSPOOL").as_ptr(), name.as_ptr(), null(), dm.as_ptr() as *const DEVMODEW);
         if hdc.is_null() {
             return Err(if crate::sprache::en() { format!("Printer “{drucker}” is not available.") } else { format!("Drucker „{drucker}“ nicht verfügbar.") });
