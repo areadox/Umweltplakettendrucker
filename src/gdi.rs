@@ -4,7 +4,7 @@
 //! nicht bedruckbaren Randes des Druckers.
 
 use crate::sprache::t;
-use crate::layout::{Ausrichtung, Dokument, Element, LINIENSTAERKE_MM, SCHRIFT, SCHRIFT_NAME};
+use crate::layout::{Ausrichtung, Dokument, Element, Papier, LINIENSTAERKE_MM, SCHRIFT, SCHRIFT_NAME};
 use std::ffi::c_void;
 use std::ptr::{null, null_mut};
 use windows_sys::Win32::Foundation::POINT;
@@ -129,7 +129,7 @@ pub fn einzuege(drucker: &str) -> Vec<(u16, String)> {
 
 /// DEVMODE des Druckers holen, Papiergröße und optional den Einzug setzen.
 /// Rückgabe als u64-Puffer (DEVMODE hat treiberspezifische Zusatzdaten).
-unsafe fn devmode(drucker: &[u16], breite_mm: f32, hoehe_mm: f32, einzug: Option<u16>) -> Result<Vec<u64>, String> {
+unsafe fn devmode(drucker: &[u16], papier: Papier, einzug: Option<u16>) -> Result<Vec<u64>, String> {
     let mut h = null_mut();
     if OpenPrinterW(drucker.as_ptr(), &mut h, null()) == 0 {
         return Err(t("Drucker konnte nicht geöffnet werden.", "Could not open the printer.").into());
@@ -146,18 +146,24 @@ unsafe fn devmode(drucker: &[u16], breite_mm: f32, hoehe_mm: f32, einzug: Option
         return Err(t("Druckereinstellungen nicht lesbar.", "Could not read printer settings.").into());
     }
 
-    let a4 = (breite_mm - 210.0).abs() < 0.5 && (hoehe_mm - 297.0).abs() < 0.5;
     let p = &mut (*dm).Anonymous1.Anonymous1;
-    p.dmOrientation = DMORIENT_PORTRAIT as i16;
-    if a4 {
-        p.dmPaperSize = DMPAPER_A4 as i16;
-        (*dm).dmFields |= DM_ORIENTATION | DM_PAPERSIZE;
-    } else {
-        // Benutzerdefinierte Größe in 1/10 mm (Etikettendrucker)
-        p.dmPaperSize = 0;
-        p.dmPaperWidth = (breite_mm * 10.0).round() as i16;
-        p.dmPaperLength = (hoehe_mm * 10.0).round() as i16;
-        (*dm).dmFields |= DM_ORIENTATION | DM_PAPERSIZE | DM_PAPERWIDTH | DM_PAPERLENGTH;
+    match papier {
+        Papier::A4 => {
+            p.dmOrientation = DMORIENT_PORTRAIT as i16;
+            p.dmPaperSize = DMPAPER_A4 as i16;
+            (*dm).dmFields |= DM_ORIENTATION | DM_PAPERSIZE;
+        }
+        Papier::Benutzer(breite_mm, hoehe_mm) => {
+            // Benutzerdefinierte Größe in 1/10 mm (Etikettendrucker, Sonderformate).
+            // DMPAPER_USER ist der dafür vorgesehene Wert – 0 legt bei manchen
+            // Treibern (z. B. Brother) eine unbrauchbare Seite an.
+            p.dmOrientation = DMORIENT_PORTRAIT as i16;
+            p.dmPaperSize = DMPAPER_USER as i16;
+            p.dmPaperWidth = (breite_mm * 10.0).round() as i16;
+            p.dmPaperLength = (hoehe_mm * 10.0).round() as i16;
+            (*dm).dmFields |= DM_ORIENTATION | DM_PAPERSIZE | DM_PAPERWIDTH | DM_PAPERLENGTH;
+        }
+        Papier::Treiber => {}
     }
     if let Some(nr) = einzug {
         // Papierquelle (Fach/Einzug) wie vom Drucker gemeldet
@@ -172,13 +178,34 @@ unsafe fn devmode(drucker: &[u16], breite_mm: f32, hoehe_mm: f32, einzug: Option
 
 /// Druckt das Dokument direkt auf `drucker`.
 /// `einzug`: Fachnummer aus [`einzuege`], `None` = Druckereinstellung.
-pub fn drucken(d: &Dokument, drucker: &str, titel: &str, einzug: Option<u16>) -> Result<(), String> {
+pub fn drucken(d: &Dokument, drucker: &str, titel: &str, einzug: Option<u16>, papier: Papier) -> Result<(), String> {
     unsafe {
         let name = wide(drucker);
-        let dm = devmode(&name, d.breite, d.hoehe, einzug)?;
+        let dm = devmode(&name, papier, einzug)?;
         let hdc = CreateDCW(wide("WINSPOOL").as_ptr(), name.as_ptr(), null(), dm.as_ptr() as *const DEVMODEW);
         if hdc.is_null() {
             return Err(if crate::sprache::en() { format!("Printer “{drucker}” is not available.") } else { format!("Drucker „{drucker}“ nicht verfügbar.") });
+        }
+
+        // Sicherung: passt der Druck auf die Seite, die der Treiber angelegt hat?
+        // Sonst lieber abbrechen als ein leeres Blatt auszugeben.
+        let mm = |dev: i32, dpi: i32| dev as f32 / dpi.max(1) as f32 * 25.4;
+        let seite_b = mm(GetDeviceCaps(hdc, PHYSICALWIDTH as _), GetDeviceCaps(hdc, LOGPIXELSX as _));
+        let seite_h = mm(GetDeviceCaps(hdc, PHYSICALHEIGHT as _), GetDeviceCaps(hdc, LOGPIXELSY as _));
+        let (druck_b, druck_h) = d.ausdehnung();
+        if seite_b < 10.0 || seite_h < 10.0 || druck_b > seite_b + 1.0 || druck_h > seite_h + 1.0 {
+            DeleteDC(hdc);
+            return Err(if crate::sprache::en() {
+                format!(
+                    "The printer set up a page of {seite_b:.0} × {seite_h:.0} mm, but the print reaches {druck_b:.0} × {druck_h:.0} mm. \
+                     Change “Paper size for the printer” under “Layout & calibration” (e.g. to A4)."
+                )
+            } else {
+                format!(
+                    "Der Drucker hat eine Seite von {seite_b:.0} × {seite_h:.0} mm angelegt, der Druck reicht aber bis {druck_b:.0} × {druck_h:.0} mm. \
+                     Bitte unter „Layout & Kalibrierung“ das „Papierformat für den Drucker“ ändern (z. B. auf A4)."
+                )
+            });
         }
 
         // Eingebettete Schrift nur für dieses Programm laden

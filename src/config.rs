@@ -16,6 +16,19 @@ pub enum Modus {
     Einzeln,
 }
 
+/// Welches Papierformat beim Direktdruck des Plakettenbogens an den Treiber geht
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize, Default)]
+pub enum Papierformat {
+    /// A4 melden – funktioniert mit praktisch jedem Treiber; der Bogen ist
+    /// schmaler als A4 und alles Gedruckte liegt innerhalb von 297 mm
+    #[default]
+    A4,
+    /// die eingetragene Bogengröße als benutzerdefiniertes Format melden
+    Bogen,
+    /// nichts vorgeben, Papierformat aus dem Druckertreiber
+    Treiber,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Einstellungen {
@@ -33,6 +46,9 @@ pub struct Einstellungen {
     /// Gehört zum jeweiligen Drucker, daher ebenfalls getrennt nach Blatt und Rolle.
     pub einzug_blatt: u16,
     pub einzug_rolle: u16,
+
+    /// Papierformat, das beim Direktdruck des Plakettenbogens gemeldet wird
+    pub papierformat_bogen: Papierformat,
 
     /// Rolle: Etikettgröße in mm, Plakettenmitte auf dem Etikett,
     /// eigener Druckerversatz (der Etikettendrucker ist ein anderes Gerät)
@@ -97,6 +113,7 @@ impl Default for Einstellungen {
             drucker_rolle: String::new(),
             einzug_blatt: 0,
             einzug_rolle: 0,
+            papierformat_bogen: Papierformat::A4,
             rolle_breite: 90.0,
             rolle_hoehe: 90.0,
             rolle_mitte_x: 45.0,

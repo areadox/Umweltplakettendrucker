@@ -42,7 +42,8 @@ Das Programm nutzt die Zertifikate und die Proxy-Einstellungen des Systems (`HTT
 
 - **Direktdruck** (Windows) über die Windows-Druckschnittstelle (GDI), ohne Umweg über einen PDF-Viewer. Der Drucker wird im Programm ausgewählt und je Modus gespeichert: Bogen und Einzelplakette teilen sich einen Drucker, die Rolle hat einen eigenen.
 - **Einzug wählbar** (Windows): Unter der Druckerauswahl steht eine Liste mit den Fächern, die der Drucker selbst meldet, zum Beispiel „Manueller Einzug“, „Fach 1“ oder „Mehrzweckfach“. Die Wahl wird zusammen mit dem Drucker je Modus gespeichert. Mit „Druckereinstellung“ bleibt der Einzug so, wie er im Treiber eingestellt ist. Wechseln Sie den Drucker, springt der Einzug auf „Druckereinstellung“ zurück, weil die Fächer zu jedem Drucker anders heißen.
-- Das Programm übergibt dem Treiber die Papiergröße, also das Format des Plakettenbogens, A4 für das Trägerblatt bzw. die Etikettgröße. Es rechnet in echten Millimetern und berücksichtigt dabei den nicht bedruckbaren Rand des Druckers, eine Skalierung findet nicht statt.
+- Das Programm übergibt dem Treiber die Papiergröße: A4 für Plakettenbogen und Trägerblatt, die Etikettgröße für die Rolle. Es rechnet in echten Millimetern und berücksichtigt dabei den nicht bedruckbaren Rand des Druckers, eine Skalierung findet nicht statt.
+- Bevor gedruckt wird, prüft das Programm, ob der Druck auf die Seite passt, die der Treiber tatsächlich angelegt hat. Wenn nicht, erscheint eine Meldung mit beiden Maßen, statt dass der Drucker ein leeres Blatt ausgibt.
 - „Als PDF“ steht weiterhin als Alternative zur Verfügung, zum Beispiel zum Archivieren oder zum Prüfen.
 
 - Kennzeichen eingeben (Enter = hinzufügen), Plakettenfarbe 4/3/2 und eine optionale Bemerkung angeben
@@ -157,7 +158,15 @@ Der Durchmesser der Plakette ist in der **35. BImSchV, Anhang 1 (Plakettenmuster
 
 Wie die Plaketten auf Bogen oder Rolle angeordnet sind, legt der jeweilige Hersteller fest. Die Bogenwerte stammen von einem gemessenen Bogen. Haben Ihre Bögen ein anderes Format oder einen Rand, tragen Sie die Werte unter „Layout & Kalibrierung“ ein.
 
-Der Bogen ist kein A4-Format. Im Direktdruck übergibt das Programm dem Druckertreiber deshalb die passende benutzerdefinierte Papiergröße. Am besten legen Sie den Bogen in den manuellen Einzug bzw. Mehrzweckschacht und wählen dieses Fach im Programm unter „Einzug“. Unterstützt der Treiber keine benutzerdefinierten Größen, legen Sie dort ein Papierformat mit 206 × 304,5 mm an.
+Der Bogen ist kein A4-Format: Er ist 206 mm breit, also schmaler als A4, aber 304,5 mm lang. Alles Gedruckte liegt trotzdem innerhalb der ersten 297 mm. Im Direktdruck meldet das Programm dem Treiber deshalb **A4**, denn das versteht jeder Treiber. Am besten legen Sie den Bogen in den manuellen Einzug bzw. Mehrzweckschacht und wählen dieses Fach im Programm unter „Einzug“.
+
+Unter „Layout & Kalibrierung“ lässt sich das **„Papierformat für den Drucker“** umstellen:
+
+| Einstellung | Bedeutung |
+|---|---|
+| A4 (empfohlen) | Der Treiber bekommt A4 gemeldet. |
+| Bogenformat (benutzerdefiniert) | Der Treiber bekommt 206 × 304,5 mm gemeldet. Nur sinnvoll, wenn der Treiber eigene Größen unterstützt. |
+| Druckereinstellung | Das Programm gibt kein Format vor, es gilt die Einstellung im Treiber. |
 
 Mit dem Knopf **„Standardwerte“** unter „Layout & Kalibrierung“ lassen sich alle Maße jederzeit auf diese Werte zurücksetzen. Ein bereits gespeicherter Modus und die nächste freie Position bleiben dabei erhalten.
 
@@ -184,6 +193,7 @@ Ein Eintrag wird geschrieben, sobald der Druckauftrag an den Drucker übergeben 
 
 ## Versionen
 
+- **0.0.7**: Fehler behoben: Seit 0.0.4 hat der Direktdruck des Plakettenbogens bei manchen Treibern (z. B. Brother) ein leeres Blatt ausgegeben, weil das Sonderformat falsch an den Treiber übergeben wurde. Jetzt wird A4 gemeldet, umstellbar unter „Papierformat für den Drucker“. Außerdem prüft das Programm vor dem Druck, ob der Inhalt auf die Seite des Treibers passt.
 - **0.0.6**: Papiereinzug wählbar (Windows): Liste mit den Fächern des Druckers, gespeichert je Modus.
 - **0.0.5**: Schriftfeld am echten Plakettenbogen nachgemessen: 56 × 18 mm, Mitte 15,25 mm unter der Plakettenmitte (vorher 60 × 20 mm, 11,5 mm). Noch unveränderte Schätzwerte früherer Versionen (A4-Raster 95 × 90 mm, altes Schriftfeld) werden beim Start automatisch durch die neuen Standardwerte ersetzt; selbst eingetragene Werte und der Druckerversatz bleiben.
 - **0.0.4**: Standardwerte für den Plakettenbogen: 2 × 3 Felder à 103 × 101,5 mm, Bogen 206 × 304,5 mm. Das Trägerblatt für Einzelplaketten ist jetzt fest A4, und in der Oberfläche heißt der Modus „Plakettenbogen“ statt „A4-Bogen“.

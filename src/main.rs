@@ -22,12 +22,18 @@ mod gdi {
     pub fn drucker_liste() -> Vec<String> { Vec::new() }
     pub fn standarddrucker() -> Option<String> { None }
     pub fn einzuege(_: &str) -> Vec<(u16, String)> { Vec::new() }
-    pub fn drucken(_: &crate::layout::Dokument, _: &str, _: &str, _: Option<u16>) -> Result<(), String> {
+    pub fn drucken(
+        _: &crate::layout::Dokument,
+        _: &str,
+        _: &str,
+        _: Option<u16>,
+        _: crate::layout::Papier,
+    ) -> Result<(), String> {
         Err(crate::sprache::t("Direktdruck gibt es nur unter Windows.", "Direct printing is only available on Windows.").into())
     }
 }
 
-use config::{Einstellungen, Modus};
+use config::{Einstellungen, Modus, Papierformat};
 use eframe::egui::{self, Align2, Color32, FontId, Pos2, Sense, Stroke, Vec2};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -292,7 +298,16 @@ impl App {
                 0 => None,
                 nr => Some(nr),
             };
-            gdi::drucken(d, &drucker, name, einzug)?;
+            let papier = match self.e.modus {
+                Modus::Rolle => layout::Papier::Benutzer(d.breite, d.hoehe),
+                Modus::Einzeln => layout::Papier::A4,
+                Modus::Bogen => match self.e.papierformat_bogen {
+                    Papierformat::A4 => layout::Papier::A4,
+                    Papierformat::Bogen => layout::Papier::Benutzer(d.breite, d.hoehe),
+                    Papierformat::Treiber => layout::Papier::Treiber,
+                },
+            };
+            gdi::drucken(d, &drucker, name, einzug, papier)?;
             Ok(if en() { format!("sent to “{drucker}”") } else { format!("an „{drucker}“ gesendet") })
         } else {
             let ziel = Self::pdf_pfad(name);
@@ -652,6 +667,27 @@ impl App {
             ui.strong(t("Bogen", "Sheet")); ui.end_row();
             mm(ui, t("Papierbreite", "Paper width"), &mut e.papier_breite, &mut geaendert);
             mm(ui, t("Papierhöhe", "Paper height"), &mut e.papier_hoehe, &mut geaendert);
+            ui.label(t("Papierformat für den Drucker", "Paper size for the printer"));
+            let text = |p: Papierformat| match p {
+                Papierformat::A4 => t("A4 (empfohlen)", "A4 (recommended)"),
+                Papierformat::Bogen => t("Bogenformat (benutzerdefiniert)", "Sheet size (custom)"),
+                Papierformat::Treiber => t("Druckereinstellung", "Printer setting"),
+            };
+            let vorher = e.papierformat_bogen;
+            egui::ComboBox::from_id_salt("papierformat")
+                .selected_text(text(e.papierformat_bogen))
+                .show_ui(ui, |ui| {
+                    for p in [Papierformat::A4, Papierformat::Bogen, Papierformat::Treiber] {
+                        ui.selectable_value(&mut e.papierformat_bogen, p, text(p));
+                    }
+                })
+                .response
+                .on_hover_text(t(
+                    "Gilt nur für den Direktdruck. A4 versteht jeder Treiber; der Bogen ist schmaler als A4 und alles Gedruckte liegt innerhalb von 297 mm. „Bogenformat“ nur verwenden, wenn der Treiber benutzerdefinierte Größen unterstützt.",
+                    "Direct printing only. Every driver understands A4; the sheet is narrower than A4 and everything printed lies within 297 mm. Use “Sheet size” only if the driver supports custom sizes.",
+                ));
+            geaendert |= e.papierformat_bogen != vorher;
+            ui.end_row();
             ui.label(t("Spalten", "Columns"));
             geaendert |= ui.add(egui::DragValue::new(&mut e.spalten).range(1..=10)).changed();
             ui.end_row();
@@ -980,6 +1016,16 @@ mod tests {
         assert!(sieht_gueltig_aus("HH-AB 12H"));
         assert!(!sieht_gueltig_aus("1234"));
         assert_eq!(normalisieren("  b-ab   12 "), "B-AB 12");
+    }
+
+    #[test]
+    fn bogendruck_passt_auf_a4() {
+        let e = Einstellungen::default();
+        let kz: Vec<String> = (0..6).map(|_| "GAP-ZZ 9999H".to_string()).collect();
+        let (b, h) = layout::druck(&e, &layout::verteilen(&e, 1, &kz)).ausdehnung();
+        assert!(b <= 210.0 && h <= 297.0, "Druck reicht bis {b} x {h} mm");
+        let (b, h) = layout::testdruck(&e).ausdehnung();
+        assert!(b <= 210.0 && h <= 297.0, "Testdruck reicht bis {b} x {h} mm");
     }
 
     #[test]

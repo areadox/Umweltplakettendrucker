@@ -42,6 +42,45 @@ pub struct Dokument {
     pub seiten: Vec<Seite>,
 }
 
+/// Papierformat, das dem Druckertreiber beim Direktdruck gemeldet wird
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Papier {
+    /// DIN A4 – versteht jeder Treiber
+    A4,
+    /// benutzerdefinierte Größe in mm (Etiketten, Sonderformate)
+    Benutzer(f32, f32),
+    /// nichts vorgeben, Einstellung des Druckertreibers verwenden
+    Treiber,
+}
+
+impl Dokument {
+    /// Wie weit der Druck nach rechts bzw. unten reicht (mm vom Papierrand).
+    #[cfg_attr(not(any(windows, gdi_check, test)), allow(dead_code))]
+    pub fn ausdehnung(&self) -> (f32, f32) {
+        let (mut x_max, mut y_max) = (0.0f32, 0.0f32);
+        for el in self.seiten.iter().flat_map(|s| &s.elemente) {
+            match el {
+                Element::Text { x, grundlinie, pt, text, ausrichtung } => {
+                    let b = textbreite_mm(text, *pt);
+                    let rechts = match ausrichtung {
+                        Ausrichtung::Links => x + b,
+                        Ausrichtung::Mitte => x + b / 2.0,
+                    };
+                    x_max = x_max.max(rechts);
+                    y_max = y_max.max(*grundlinie);
+                }
+                Element::Linie { punkte, .. } => {
+                    for &(x, y) in punkte {
+                        x_max = x_max.max(x);
+                        y_max = y_max.max(y);
+                    }
+                }
+            }
+        }
+        (x_max, y_max)
+    }
+}
+
 /// Verteilt die Kennzeichen ab `start` auf Seiten. Reicht der angebrochene
 /// Bogen nicht, geht es auf dem nächsten Bogen bei Position 1 weiter.
 pub fn verteilen(e: &Einstellungen, start: u32, kennzeichen: &[String]) -> Vec<Platzierung> {
