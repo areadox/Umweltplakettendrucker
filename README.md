@@ -118,11 +118,11 @@ RUSTFLAGS="--cfg gdi_check" cargo check
 
 ## Release erstellen
 
-1. Die Version in `Cargo.toml` erhöhen, zum Beispiel auf `0.0.4`, und auf `main` pushen.
+1. Die Version in `Cargo.toml` erhöhen, zum Beispiel auf `0.0.5`, und auf `main` pushen.
 2. Auf GitHub unter **Actions → „Release“ → „Run workflow“** klicken und das Feld „Tag“ leer lassen.
-3. Der Workflow liest die Version aus `Cargo.toml` und legt den Tag `v0.0.4` auf dem aktuellen `main` an. Danach baut er Windows, Linux und macOS (Apple Silicon und Intel) und veröffentlicht das Release mit allen Dateien.
+3. Der Workflow liest die Version aus `Cargo.toml` und legt den Tag `v0.0.5` auf dem aktuellen `main` an. Danach baut er Windows, Linux und macOS (Apple Silicon und Intel) und veröffentlicht das Release mit allen Dateien.
 
-Ein Release lässt sich auch anders anlegen: über einen gepushten Tag (`v0.0.4` oder `0.0.4`) oder als Release direkt auf GitHub. In beiden Fällen baut der Workflow die Dateien automatisch. Passt der Tag nicht zur Version in `Cargo.toml`, bricht er ab.
+Ein Release lässt sich auch anders anlegen: über einen gepushten Tag (`v0.0.5` oder `0.0.5`) oder als Release direkt auf GitHub. In beiden Fällen baut der Workflow die Dateien automatisch. Passt der Tag nicht zur Version in `Cargo.toml`, bricht er ab.
 
 Fehlen die Dateien an einem bestehenden Release, startet man „Run workflow“ mit dem Tag dieses Releases. Dann wird nachgebaut.
 
@@ -141,13 +141,13 @@ Die Dateinamen im Release müssen mit `src/update.rs` übereinstimmen, denn die 
 
 ## Standardwerte
 
-Die Plakette selbst ist in der **35. BImSchV, Anhang 1 (Plakettenmuster)** festgelegt. Diese Maße sind im Programm voreingestellt und gelten für alle Modi:
+Der Durchmesser der Plakette ist in der **35. BImSchV, Anhang 1 (Plakettenmuster)** festgelegt, Lage und Größe des Schriftfelds sind am echten Plakettenbogen gemessen. Die Maße der Plakette und des Schriftfelds gelten für alle Modi:
 
 | Wert | Standard | Herkunft |
 |---|---|---|
 | Plakettendurchmesser | 80 mm | 35. BImSchV, Anhang 1 |
-| Schriftfeld (Kennzeichenfeld) | 60 × 20 mm | 35. BImSchV, Anhang 1 |
-| Feldmitte unter der Plakettenmitte | 11,5 mm | am Plakettenmuster gemessen; die Verordnung zeigt die Lage nur als Zeichnung |
+| Schriftfeld (Kennzeichenfeld) | 56 × 18 mm | am Plakettenbogen gemessen (weißes Feld); die 35. BImSchV nennt 60 × 20 mm |
+| Feldmitte unter der Plakettenmitte | 15,25 mm | am Plakettenbogen gemessen; die Verordnung zeigt die Lage nur als Zeichnung |
 | Bogengröße | 206 × 304,5 mm (kein A4) | am Plakettenbogen gemessen: 2 × 3 Felder ohne Rand |
 | Felder auf dem Bogen | 2 Spalten × 3 Reihen, je 103 × 101,5 mm | am Plakettenbogen gemessen |
 | Lage der Plaketten | mittig im Feld: erste Mitte 51,5 / 50,75 mm, Raster 103 × 101,5 mm | daraus berechnet |
@@ -183,6 +183,7 @@ Ein Eintrag wird geschrieben, sobald der Druckauftrag an den Drucker übergeben 
 
 ## Versionen
 
+- **0.0.5**: Schriftfeld am echten Plakettenbogen nachgemessen: 56 × 18 mm, Mitte 15,25 mm unter der Plakettenmitte (vorher 60 × 20 mm, 11,5 mm). Noch unveränderte Schätzwerte früherer Versionen (A4-Raster 95 × 90 mm, altes Schriftfeld) werden beim Start automatisch durch die neuen Standardwerte ersetzt; selbst eingetragene Werte und der Druckerversatz bleiben.
 - **0.0.4**: Standardwerte für den Plakettenbogen: 2 × 3 Felder à 103 × 101,5 mm, Bogen 206 × 304,5 mm. Das Trägerblatt für Einzelplaketten ist jetzt fest A4, und in der Oberfläche heißt der Modus „Plakettenbogen“ statt „A4-Bogen“.
 - **0.0.3**: Standardwerte für Plakette und Schriftfeld nach 35. BImSchV (Ø 80 mm, Schriftfeld 60 × 20 mm)
 - **0.0.2**: Menü „Info“ mit Hilfe und „Über“, Deutsch und Englisch, Updates über Systemzertifikate und Proxy

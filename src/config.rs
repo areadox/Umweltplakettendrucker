@@ -112,12 +112,12 @@ impl Default for Einstellungen {
             raster_y: 101.5,
             durchmesser: 80.0,
             feld_versatz_x: 0.0,
-            feld_versatz_y: 11.5,
-            // Schriftfeld 60 x 20 mm und Durchmesser 80 mm nach 35. BImSchV, Anhang 1.
-            // Die Lage des Feldes regelt die Verordnung nicht in Zahlen – 11,5 mm
-            // unter der Mitte ist am Muster gemessen.
-            feld_breite: 60.0,
-            feld_hoehe: 20.0,
+            // Durchmesser 80 mm nach 35. BImSchV, Anhang 1. Das Schriftfeld ist am
+            // echten Plakettenbogen gemessen: das weiße Feld ist 56 x 18 mm groß
+            // (die Verordnung nennt 60 x 20 mm) und sitzt 15,25 mm unter der Mitte.
+            feld_versatz_y: 15.25,
+            feld_breite: 56.0,
+            feld_hoehe: 18.0,
             schrift_max_pt: 26.0,
             kalib_x: 0.0,
             kalib_y: 0.0,
@@ -212,14 +212,95 @@ impl Einstellungen {
     }
 
     pub fn laden() -> Self {
-        std::fs::read_to_string(Self::pfad())
+        let mut e: Self = std::fs::read_to_string(Self::pfad())
             .ok()
             .and_then(|s| serde_json::from_str(&s).ok())
-            .unwrap_or_default()
+            .unwrap_or_default();
+        if e.alte_schaetzwerte_ersetzen() {
+            let _ = e.speichern();
+        }
+        e
+    }
+
+    /// Ersetzt noch unveränderte Schätzwerte früherer Versionen durch die am
+    /// echten Plakettenbogen gemessenen Standardwerte. Selbst eingetragene Werte
+    /// bleiben unangetastet. Gibt zurück, ob sich etwas geändert hat.
+    pub fn alte_schaetzwerte_ersetzen(&mut self) -> bool {
+        let gleich = |a: f32, b: f32| (a - b).abs() < 0.001;
+        let neu = Self::default();
+        let mut geaendert = false;
+        // Bogen-Layout bis 0.0.3: A4, erste Mitte 57,5 / 58,5 mm, Raster 95 x 90 mm
+        if gleich(self.papier_breite, 210.0)
+            && gleich(self.papier_hoehe, 297.0)
+            && gleich(self.erste_mitte_x, 57.5)
+            && gleich(self.erste_mitte_y, 58.5)
+            && gleich(self.raster_x, 95.0)
+            && gleich(self.raster_y, 90.0)
+        {
+            self.papier_breite = neu.papier_breite;
+            self.papier_hoehe = neu.papier_hoehe;
+            self.erste_mitte_x = neu.erste_mitte_x;
+            self.erste_mitte_y = neu.erste_mitte_y;
+            self.raster_x = neu.raster_x;
+            self.raster_y = neu.raster_y;
+            geaendert = true;
+        }
+        // Schriftfeld bis 0.0.4: 60 x 20 mm, 11,5 mm unter der Mitte
+        if gleich(self.feld_versatz_x, 0.0)
+            && gleich(self.feld_versatz_y, 11.5)
+            && gleich(self.feld_breite, 60.0)
+            && gleich(self.feld_hoehe, 20.0)
+        {
+            self.feld_versatz_y = neu.feld_versatz_y;
+            self.feld_breite = neu.feld_breite;
+            self.feld_hoehe = neu.feld_hoehe;
+            geaendert = true;
+        }
+        geaendert
     }
 
     pub fn speichern(&self) -> Result<(), String> {
         let json = serde_json::to_string_pretty(self).map_err(|e| e.to_string())?;
         std::fs::write(Self::pfad(), json).map_err(|e| format!("{}: {e}", crate::sprache::t("Einstellungen speichern", "Saving settings")))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn alte_schaetzwerte_werden_ersetzt() {
+        let mut e = Einstellungen {
+            papier_breite: 210.0,
+            papier_hoehe: 297.0,
+            erste_mitte_x: 57.5,
+            erste_mitte_y: 58.5,
+            raster_x: 95.0,
+            raster_y: 90.0,
+            feld_versatz_y: 11.5,
+            feld_breite: 60.0,
+            feld_hoehe: 20.0,
+            kalib_x: 0.7,
+            naechste_position: 4,
+            ..Default::default()
+        };
+        assert!(e.alte_schaetzwerte_ersetzen());
+        let d = Einstellungen::default();
+        assert_eq!((e.papier_breite, e.papier_hoehe), (d.papier_breite, d.papier_hoehe));
+        assert_eq!((e.erste_mitte_x, e.erste_mitte_y, e.raster_x, e.raster_y), (51.5, 50.75, 103.0, 101.5));
+        assert_eq!((e.feld_versatz_y, e.feld_breite, e.feld_hoehe), (15.25, 56.0, 18.0));
+        // Versatz und Position bleiben
+        assert_eq!((e.kalib_x, e.naechste_position), (0.7, 4));
+        assert!(!e.alte_schaetzwerte_ersetzen());
+    }
+
+    #[test]
+    fn eigene_werte_bleiben() {
+        let mut e = Einstellungen { erste_mitte_x: 60.0, feld_versatz_y: 12.0, ..Default::default() };
+        assert!(!e.alte_schaetzwerte_ersetzen());
+        assert_eq!((e.erste_mitte_x, e.feld_versatz_y), (60.0, 12.0));
+        // aktuelle Standardwerte sind keine alten Schätzwerte
+        assert!(!Einstellungen::default().alte_schaetzwerte_ersetzen());
     }
 }

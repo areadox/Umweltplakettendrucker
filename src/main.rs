@@ -734,9 +734,9 @@ impl App {
                          Label roll: one label per plate. Set the same label size in the printer driver.",
                     ));
                     abschnitt(ui, t("Kalibrierung", "Calibration"), t(
-                        "Plakette (Ø 80 mm) und Schriftfeld (60 × 20 mm) sind nach 35. BImSchV voreingestellt. Ausmessen müssen Sie nur die Anordnung auf Ihrem Bogen bzw. Ihrer Rolle.\n\
+                        "Plakette (Ø 80 mm, nach 35. BImSchV) und Schriftfeld (56 × 18 mm, 15,25 mm unter der Plakettenmitte, am Plakettenbogen gemessen) sind voreingestellt. Weicht Ihr Bogen ab, passen Sie die Werte an.\n\
                          Testdruck auf Normalpapier machen, auf einen Plakettenbogen legen und gegen das Licht halten. Die Abweichung in mm als Versatz eintragen und erneut testen. Jeder Modus hat einen eigenen Versatz.",
-                        "Badge (Ø 80 mm) and plate field (60 × 20 mm) are preset according to the German regulation 35. BImSchV. You only need to measure the layout of your sheet or roll.\n\
+                        "Badge (Ø 80 mm, German regulation 35. BImSchV) and plate field (56 × 18 mm, 15.25 mm below the badge centre, measured on a badge sheet) are preset. Adjust the values if your sheet differs.\n\
                          Make a test print on plain paper, put it on a badge sheet and hold it against the light. Enter the deviation in mm as offset and test again. Each mode has its own offset.",
                     ));
                     abschnitt(ui, t("Angebrochene Bögen", "Partly used sheets"), t(
