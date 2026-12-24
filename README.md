@@ -201,6 +201,10 @@ Ein Eintrag wird geschrieben, sobald der Druckauftrag an den Drucker übergeben 
 - **0.0.2**: Menü „Info“ mit Hilfe und „Über“, Deutsch und Englisch, Updates über Systemzertifikate und Proxy
 - **0.0.1**: erste Version mit Bogen, Einzelplakette, Etikettenrolle, Direktdruck, Protokoll und Update-Funktion
 
+## Unterstützen
+
+Wenn Ihnen das Programm hilft, freue ich mich über einen Kaffee: [ko-fi.com/areadox](https://ko-fi.com/areadox) – freiwillig und ohne Gegenleistung.
+
 ## Lizenz
 
 [MIT](LICENSE), © 2026 areadox.
