@@ -203,6 +203,10 @@ An entry is written as soon as the print job has been handed to the printer or t
 - **0.0.2**: “Info” menu with help and “about”, German and English, updates via system certificates and proxy
 - **0.0.1**: first version with sheet, single badge, label roll, direct printing, log and update function
 
+## Support
+
+If the program helps you, I'd appreciate a coffee: [ko-fi.com/areadox](https://ko-fi.com/areadox) – voluntary, no strings attached.
+
 ## Licence
 
 [MIT](LICENSE), © 2026 areadox.
