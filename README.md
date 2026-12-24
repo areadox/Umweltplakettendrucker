@@ -1,5 +1,7 @@
 # Umweltplakettendrucker
 
+🇩🇪 Deutsch · [🇬🇧 English](README.en.md)
+
 Kleines Desktop-Programm (Rust/egui) für Windows, Linux und macOS, das **Kennzeichen auf Blanko-Umweltplaketten** druckt. Es gibt drei Modi:
 
 - **Plakettenbogen** mit mehreren Plaketten für Laser- oder Tintendrucker (eine PDF-Seite = ein Bogen)
